@@ -1,6 +1,6 @@
-import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { Home, Volleyball, CalendarCheck, User, Activity, Star } from 'lucide-react';
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { Home, Volleyball, CalendarCheck, User, Grid, Star } from "lucide-react";
 
 export default function BottomNav() {
   const location = useLocation();
@@ -11,29 +11,34 @@ export default function BottomNav() {
   return (
     <div className="bottom-nav">
       {/* Trang chủ */}
-      <Link to="/" className={`bottom-nav-item ${isActive('/') ? 'bottom-nav-item--active' : ''}`}>
-        <span className="bottom-nav-icon"><Home size={22} strokeWidth={isActive('/') ? 2.5 : 1.8} /></span>
+      <Link to="/" className={`bottom-nav-item ${isActive("/") ? "bottom-nav-item--active" : ""}`}>
+        <span className="bottom-nav-icon"><Home size={22} strokeWidth={isActive("/") ? 2.5 : 1.8} /></span>
         <span className="bottom-nav-label">Trang chủ</span>
       </Link>
 
       {/* Sân */}
-      <Link to="/courts" className={`bottom-nav-item ${isActive('/courts') ? 'bottom-nav-item--active' : ''}`}>
-        <span className="bottom-nav-icon"><Volleyball size={22} strokeWidth={isActive('/courts') ? 2.5 : 1.8} /></span>
+      <Link to="/courts" className={`bottom-nav-item ${isActive("/courts") ? "bottom-nav-item--active" : ""}`}>
+        <span className="bottom-nav-icon"><Volleyball size={22} strokeWidth={isActive("/courts") ? 2.5 : 1.8} /></span>
         <span className="bottom-nav-label">Sân</span>
       </Link>
 
-      {/* Center: Đặt Ngay */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
-        <Link to="/courts" className="bottom-nav-center-btn" aria-label="Đặt sân ngay">
-          <Activity size={22} color="white" />
+      {/* Center: Lịch trống / Đặt ngay */}
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1 }}>
+        <Link to="/schedule" className="bottom-nav-center-btn" aria-label="Xem lịch trống và đặt sân ngay">
+          <Grid size={22} color="white" />
         </Link>
-        <span className="bottom-nav-label" style={{ marginTop: 2 }}>Đặt ngay</span>
+        <span
+          className="bottom-nav-label"
+          style={{ marginTop: 2, color: isActive("/schedule") ? "#0D9D57" : undefined }}
+        >
+          Lịch trống
+        </span>
       </div>
 
       {/* Lịch đặt */}
       {user ? (
-        <Link to="/my-bookings" className={`bottom-nav-item ${isActive('/my-bookings') ? 'bottom-nav-item--active' : ''}`}>
-          <span className="bottom-nav-icon"><CalendarCheck size={22} strokeWidth={isActive('/my-bookings') ? 2.5 : 1.8} /></span>
+        <Link to="/my-bookings" className={`bottom-nav-item ${isActive("/my-bookings") ? "bottom-nav-item--active" : ""}`}>
+          <span className="bottom-nav-icon"><CalendarCheck size={22} strokeWidth={isActive("/my-bookings") ? 2.5 : 1.8} /></span>
           <span className="bottom-nav-label">Lịch đặt</span>
         </Link>
       ) : (
@@ -45,20 +50,20 @@ export default function BottomNav() {
 
       {/* Đánh giá / Tài khoản */}
       {user ? (
-        <Link to="/reviews" className={`bottom-nav-item ${isActive('/reviews') ? 'bottom-nav-item--active' : ''}`}>
+        <Link to="/reviews" className={`bottom-nav-item ${isActive("/reviews") ? "bottom-nav-item--active" : ""}`}>
           <span className="bottom-nav-icon">
             <Star
               size={22}
-              strokeWidth={isActive('/reviews') ? 2.5 : 1.8}
-              fill={isActive('/reviews') ? '#f59e0b' : 'none'}
-              color={isActive('/reviews') ? '#f59e0b' : undefined}
+              strokeWidth={isActive("/reviews") ? 2.5 : 1.8}
+              fill={isActive("/reviews") ? "#f59e0b" : "none"}
+              color={isActive("/reviews") ? "#f59e0b" : undefined}
             />
           </span>
-          <span className="bottom-nav-label" style={{ color: isActive('/reviews') ? '#f59e0b' : undefined }}>Đánh giá</span>
+          <span className="bottom-nav-label" style={{ color: isActive("/reviews") ? "#f59e0b" : undefined }}>Đánh giá</span>
         </Link>
       ) : (
-        <Link to="/login" className={`bottom-nav-item ${isActive('/login') ? 'bottom-nav-item--active' : ''}`}>
-          <span className="bottom-nav-icon"><User size={22} strokeWidth={isActive('/login') ? 2.5 : 1.8} /></span>
+        <Link to="/login" className={`bottom-nav-item ${isActive("/login") ? "bottom-nav-item--active" : ""}`}>
+          <span className="bottom-nav-icon"><User size={22} strokeWidth={isActive("/login") ? 2.5 : 1.8} /></span>
           <span className="bottom-nav-label">Tài khoản</span>
         </Link>
       )}

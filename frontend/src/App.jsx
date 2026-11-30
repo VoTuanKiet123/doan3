@@ -16,6 +16,7 @@ import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CourtsPage from "./pages/CourtsPage";
+import ScheduleMatrixPage from "./pages/ScheduleMatrixPage";
 import BookingPage from "./pages/BookingPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import EventsPage from "./pages/EventsPage";
@@ -66,6 +67,7 @@ export default function App() {
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/register" element={<RegisterPage />} />
                     <Route path="/courts" element={<CourtsPage />} />
+                    <Route path="/schedule" element={<ScheduleMatrixPage />} />
                     <Route
                       path="/book/:courtId"
                       element={
@@ -100,7 +102,10 @@ export default function App() {
                         </PrivateRoute>
                       }
                     />
-                    <Route path="/racket-service" element={<RacketServicePage />} />
+                    <Route
+                      path="/racket-service"
+                      element={<RacketServicePage />}
+                    />
                     <Route path="/payment/result" element={<PaymentResult />} />
                     <Route path="/payment/return" element={<PaymentResult />} />
                   </Routes>
@@ -126,8 +131,14 @@ export default function App() {
             <Route path="pricing" element={<AdminPricing />} />
             <Route path="maintenance" element={<AdminMaintenance />} />
             <Route path="racket-service" element={<RacketServiceDesk />} />
-            <Route path="maintenance/calendar" element={<MaintenanceCalendar />} />
-            <Route path="maintenance/:id" element={<MaintenanceTicketDetail />} />
+            <Route
+              path="maintenance/calendar"
+              element={<MaintenanceCalendar />}
+            />
+            <Route
+              path="maintenance/:id"
+              element={<MaintenanceTicketDetail />}
+            />
             <Route path="inspections" element={<AdminInspections />} />
             <Route path="events" element={<AdminEvents />} />
             <Route path="pos" element={<AdminPOS />} />

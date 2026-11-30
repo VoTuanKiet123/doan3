@@ -5,6 +5,7 @@ import {
   X,
   Home,
   Volleyball,
+  Grid,
   CalendarDays,
   Settings,
   LogOut,
@@ -36,6 +37,7 @@ export default function Navbar() {
   const navLinks = [
     { path: "/", label: "Trang chủ", icon: <Home size={16} /> },
     { path: "/courts", label: "Sân cầu lông", icon: <Volleyball size={16} /> },
+    { path: "/schedule", label: "Lịch trống", icon: <Grid size={16} /> },
     { path: "/events", label: "Giải đấu", icon: <Trophy size={16} /> },
     ...(user
       ? [

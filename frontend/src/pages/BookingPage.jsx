@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
 import toast from "react-hot-toast";
 import {
@@ -80,6 +80,7 @@ const DAYS_OF_WEEK = [
 export default function BookingPage() {
   const { courtId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // ========== Chung ==========
   const [court, setCourt] = useState(null);
@@ -96,6 +97,16 @@ export default function BookingPage() {
   const [priceBreakdown, setPriceBreakdown] = useState([]);
   const [hasSpecialPrice, setHasSpecialPrice] = useState(false);
   const [pricingLoading, setPricingLoading] = useState(false);
+
+  // Tự động điền Ngày & Giờ nếu bấm chuyển từ Lưới lịch tổng quan (/schedule)
+  useEffect(() => {
+    const qDate = searchParams.get("date");
+    const qStart = searchParams.get("startTime");
+    const qEnd = searchParams.get("endTime");
+    if (qDate) setDate(qDate);
+    if (qStart) setStartTime(qStart);
+    if (qEnd) setEndTime(qEnd);
+  }, [searchParams]);
 
   // ========== Cố định theo tháng ==========
   const [fmStartDate, setFmStartDate] = useState("");
