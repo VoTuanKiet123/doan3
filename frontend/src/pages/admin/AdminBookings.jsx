@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, Fragment } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../services/api";
 import toast from "react-hot-toast";
+import InvoicePrintModal from "../../components/InvoicePrintModal";
 import {
   Volleyball,
   CheckCircle,
@@ -13,7 +15,20 @@ import {
   Keyboard,
   X,
   UserCheck,
+  Printer,
+  Search,
+  Copy,
+  ShoppingCart,
+  Wrench,
+  Calendar,
+  AlertTriangle,
 } from "lucide-react";
+
+const ADMIN_ROUTES = {
+  bookings: "/admin/bookings",
+  pos: "/admin/pos",
+  rentals: "/admin/rentals",
+};
 
 const STATUS_MAP = {
   pending: { text: "Chờ xác nhận", cls: "badge badge-pending" },
@@ -21,19 +36,37 @@ const STATUS_MAP = {
   cancelled: { text: "Đã huỷ", cls: "badge badge-cancelled" },
 };
 
+const getTodayVN = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+
 export default function AdminBookings() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState(() => searchParams.get("q") || "");
+  const [dateFilter, setDateFilter] = useState("");
   const [expandedRows, setExpandedRows] = useState({});
+  const [printBooking, setPrintBooking] = useState(null);
 
   // Modal Quét QR Check-in
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [scanMode, setScanMode] = useState("manual"); // 'manual' | 'camera'
   const [manualCode, setManualCode] = useState("");
   const [checkingIn, setCheckingIn] = useState(false);
-  const [checkInResult, setCheckInResult] = useState(null); // { ok, message, booking }
+  const [checkInResult, setCheckInResult] = useState(null); // { ok, message, booking, pendingServiceOrders }
   const scannerRef = useRef(null);
+
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q !== null) {
+      setSearch(q);
+      setFilter("all");
+      setDateFilter("");
+    }
+  }, [searchParams]);
 
   const toggleRow = (id) => {
     setExpandedRows((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -117,6 +150,7 @@ export default function AdminBookings() {
         ok: true,
         message: res.data.message,
         booking: res.data.booking,
+        pendingServiceOrders: res.data.pendingServiceOrders || [],
       });
       setManualCode("");
       fetchBookings();
@@ -127,6 +161,7 @@ export default function AdminBookings() {
         ok: false,
         message: msg,
         booking: err.response?.data?.booking || null,
+        pendingServiceOrders: err.response?.data?.pendingServiceOrders || [],
       });
     } finally {
       setCheckingIn(false);
@@ -135,8 +170,19 @@ export default function AdminBookings() {
 
   const handleQuickCheckIn = async (id) => {
     try {
-      await api.put(`/bookings/${id}/checkin`);
+      const res = await api.put(`/bookings/${id}/checkin`);
       toast.success("Check-in thành công!");
+      const pendingOrders = res.data?.pendingServiceOrders || [];
+      if (pendingOrders.length > 0) {
+        const totalDue = pendingOrders.reduce(
+          (sum, o) => sum + (o.totalAmount || 0),
+          0,
+        );
+        toast(
+          `Lưu ý: Khách còn ${pendingOrders.length} đơn dịch vụ Chờ TT (${totalDue.toLocaleString("vi-VN")}đ). Bấm "Đơn POS" để thu tiền!`,
+          { icon: "⚠️", duration: 6000 },
+        );
+      }
       fetchBookings();
     } catch (err) {
       toast.error(err.response?.data?.message || "Lỗi check-in");
@@ -145,8 +191,8 @@ export default function AdminBookings() {
 
   const handleStatus = async (id, status) => {
     try {
-      await api.put(`/bookings/${id}/status`, { status });
-      toast.success("Cập nhật trạng thái thành công");
+      const res = await api.put(`/bookings/${id}/status`, { status });
+      toast.success(res.data?.message || "Cập nhật trạng thái thành công");
       fetchBookings();
     } catch (err) {
       toast.error(err.response?.data?.message || "Lỗi cập nhật");
@@ -161,8 +207,56 @@ export default function AdminBookings() {
     setScanMode("manual");
   };
 
-  const filtered =
-    filter === "all" ? bookings : bookings.filter((b) => b.status === filter);
+  const handleCopyCode = (code) => {
+    navigator.clipboard.writeText(code);
+    toast.success(`Đã sao chép mã ${code}`);
+  };
+
+  const handleClearFilters = () => {
+    setSearch("");
+    setDateFilter("");
+    setFilter("all");
+    if (searchParams.get("q")) {
+      setSearchParams({});
+    }
+  };
+
+  const todayStr = getTodayVN();
+
+  const filtered = bookings.filter((b) => {
+    if (filter !== "all" && b.status !== filter) return false;
+    if (dateFilter && b.date !== dateFilter) return false;
+
+    const q = search.trim().toLowerCase();
+    if (q) {
+      const ticketCode = (
+        b.checkInCode || `BHUB-${String(b._id).slice(-6).toUpperCase()}`
+      ).toLowerCase();
+      const name = (b.user?.name || "").toLowerCase();
+      const phone = (b.user?.phone || b.customerPhone || "").toLowerCase();
+      const courtName = (b.court?.name || "").toLowerCase();
+      return (
+        ticketCode.includes(q) ||
+        name.includes(q) ||
+        phone.includes(q) ||
+        courtName.includes(q)
+      );
+    }
+    return true;
+  });
+
+  const resultPendingOrders = checkInResult?.pendingServiceOrders || [];
+  const resultPendingTotal = resultPendingOrders.reduce(
+    (s, o) => s + (o.totalAmount || 0),
+    0,
+  );
+  const resultHasDeposit = resultPendingOrders.some(
+    (o) => (o.totalDeposit || 0) > 0,
+  );
+  const resultTicketCode = checkInResult?.booking
+    ? checkInResult.booking.checkInCode ||
+      `BHUB-${String(checkInResult.booking._id).slice(-6).toUpperCase()}`
+    : "";
 
   return (
     <div className="admin-page-content">
@@ -182,6 +276,74 @@ export default function AdminBookings() {
         >
           <QrCode size={16} /> Quét QR Check-in
         </button>
+      </div>
+
+      {/* Thanh tìm kiếm & lọc ngày */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+          <div className="relative flex-1 max-w-sm">
+            <Search
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm mã BHUB-..., khách, SĐT, sân..."
+              className="w-full pl-9 pr-8 py-2 text-xs border border-slate-200 rounded-xl bg-white outline-none focus:border-emerald-500"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  if (searchParams.get("q")) setSearchParams({});
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="inline-flex items-center gap-1.5">
+            <div className="relative">
+              <Calendar
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="pl-8 pr-2.5 py-2 text-xs border border-slate-200 rounded-xl bg-white outline-none focus:border-emerald-500"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setDateFilter(dateFilter === todayStr ? "" : todayStr)
+              }
+              className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                dateFilter === todayStr
+                  ? "bg-emerald-700 text-white border-emerald-700"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              Hôm nay
+            </button>
+            {(search || dateFilter || filter !== "all") && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-red-600 cursor-pointer"
+              >
+                Xóa lọc
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Filter Tabs */}
@@ -217,14 +379,14 @@ export default function AdminBookings() {
           <span className="admin-empty-icon">
             <CalendarX size={40} />
           </span>
-          <p>Không có booking nào</p>
+          <p>Không có booking nào phù hợp</p>
         </div>
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Khách hàng</th>
+                <th>Khách hàng &amp; Mã vé</th>
                 <th>Sân</th>
                 <th>Ngày</th>
                 <th>Giờ</th>
@@ -247,10 +409,48 @@ export default function AdminBookings() {
                         <div className="admin-user-cell">
                           <div>
                             <div className="admin-user-name">
-                              {b.user?.name}
+                              {b.user?.name || "Khách lẻ"}
                             </div>
-                            <div className="admin-text-muted">
-                              {b.user?.phone || ticketCode}
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleCopyCode(ticketCode)}
+                                title="Bấm để sao chép mã vé"
+                                className="inline-flex items-center gap-1 font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 cursor-pointer"
+                              >
+                                {ticketCode} <Copy size={10} />
+                              </button>
+                              {b.user?.phone && (
+                                <span className="admin-text-muted text-[11px]">
+                                  {b.user.phone}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 mt-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(
+                                    `${ADMIN_ROUTES.pos}?q=${encodeURIComponent(ticketCode)}`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                                title="Tra các đơn dịch vụ POS gắn với lịch sân này"
+                              >
+                                <ShoppingCart size={11} /> Đơn POS
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(
+                                    `${ADMIN_ROUTES.rentals}?q=${encodeURIComponent(ticketCode)}`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 hover:underline cursor-pointer"
+                                title="Tra thiết bị thuê gắn với lịch sân này"
+                              >
+                                <Wrench size={11} /> Thuê đồ
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -348,6 +548,23 @@ export default function AdminBookings() {
                               }}
                             >
                               <UserCheck size={13} /> Check-in
+                            </button>
+                          )}
+                          {b.status !== "cancelled" && (
+                            <button
+                              onClick={() => setPrintBooking(b)}
+                              className="admin-action-btn"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                background: "#f1f5f9",
+                                color: "#334155",
+                                border: "1px solid #cbd5e1",
+                              }}
+                              title="In hóa đơn gộp (Tiền sân + Dịch vụ POS + Tiền cọc)"
+                            >
+                              <Printer size={13} /> In bill
                             </button>
                           )}
                           {b.status !== "cancelled" && !b.checkedIn && (
@@ -620,10 +837,74 @@ export default function AdminBookings() {
                     </p>
                   </div>
                 )}
+
+                {/* Nhắc đơn dịch vụ Chờ TT gắn với lịch sân */}
+                {resultPendingOrders.length > 0 && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 space-y-2">
+                    <div className="flex items-start gap-1.5 font-bold text-xs">
+                      <AlertTriangle
+                        size={15}
+                        className="text-amber-600 shrink-0 mt-0.5"
+                      />
+                      <span>
+                        Khách còn {resultPendingOrders.length} đơn dịch vụ Chờ
+                        TT ({resultPendingTotal.toLocaleString("vi-VN")}đ)
+                      </span>
+                    </div>
+                    <div className="space-y-0.5 pl-5 text-[11px]">
+                      {resultPendingOrders.map((o) => (
+                        <div key={o._id} className="flex justify-between">
+                          <span className="font-mono font-semibold">
+                            {o.orderNumber} ({o.itemCount} món)
+                          </span>
+                          <span className="font-bold">
+                            {o.totalAmount.toLocaleString("vi-VN")}đ
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeCheckInModal();
+                          navigate(
+                            `${ADMIN_ROUTES.pos}?q=${encodeURIComponent(resultTicketCode)}`,
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <ShoppingCart size={12} /> Thu tiền tại POS
+                      </button>
+                      {resultHasDeposit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCheckInModal();
+                            navigate(
+                              `${ADMIN_ROUTES.rentals}?q=${encodeURIComponent(resultTicketCode)}`,
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer"
+                        >
+                          <Wrench size={12} /> Thu cọc &amp; Giao đồ
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
+      )}
+
+      {/* ── MODAL XEM TRƯỚC & IN HÓA ĐƠN GỘP ── */}
+      {printBooking && (
+        <InvoicePrintModal
+          booking={printBooking}
+          onClose={() => setPrintBooking(null)}
+        />
       )}
     </div>
   );

@@ -1,7 +1,8 @@
 const User = require("../models/User");
+const Booking = require("../models/Booking");
 const bcrypt = require("bcryptjs");
 
-// @desc    Lấy tất cả users (admin)
+// @desc    Lấy tất cả users kèm tổng chi tiêu & hạng thành viên (admin)
 // @route   GET /api/users
 const getUsers = async (req, res) => {
   try {
@@ -17,8 +18,49 @@ const getUsers = async (req, res) => {
         { phone: searchRegex },
       ];
     }
-    const users = await User.find(filter).sort({ createdAt: -1 });
-    res.json({ success: true, count: users.length, users });
+
+    const users = await User.find(filter)
+      .select("-password")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const stats = await Booking.aggregate([
+      { $match: { status: "confirmed" } },
+      {
+        $group: {
+          _id: "$user",
+          totalSpent: { $sum: "$totalPrice" },
+          bookingCount: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const statsMap = new Map(stats.map((s) => [String(s._id), s]));
+
+    const enrichedUsers = users.map((u) => {
+      const st = statsMap.get(String(u._id)) || {
+        totalSpent: 0,
+        bookingCount: 0,
+      };
+      const loyaltyTier =
+        st.totalSpent >= 2000000
+          ? "Vàng"
+          : st.totalSpent >= 500000
+            ? "Bạc"
+            : "Đồng";
+      return {
+        ...u,
+        totalSpent: st.totalSpent,
+        bookingCount: st.bookingCount,
+        loyaltyTier,
+      };
+    });
+
+    res.json({
+      success: true,
+      count: enrichedUsers.length,
+      users: enrichedUsers,
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -47,12 +89,10 @@ const createUser = async (req, res) => {
     const { name, email, password, phone, role } = req.body;
 
     if (!name || !email || !password) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Vui lòng nhập tên, email và mật khẩu",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Vui lòng nhập tên, email và mật khẩu",
+      });
     }
 
     const existingUser = await User.findOne({ email });

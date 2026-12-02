@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const Booking = require("../models/Booking");
+const { sendBookingTicketEmail } = require("../services/emailService");
 
 const buildCheckInCode = (id) =>
   `BHUB-${String(id).slice(-6).toUpperCase()}`;
@@ -93,14 +94,22 @@ router.post("/sepay", async (req, res) => {
       });
     }
 
-    // 7. Kiểm tra số tiền chuyển vào phải đủ tiền sân
-    if (amount < booking.totalPrice) {
+    // 7. Kiểm tra số tiền chuyển vào phải đủ phần còn lại sau khi trừ Ví BadmintonHub
+    const expectedAmount =
+      Number(booking.walletUsed || 0) > 0
+        ? Math.max(
+            0,
+            Number(booking.totalPrice || 0) - Number(booking.walletUsed || 0),
+          )
+        : Number(booking.totalPrice || 0);
+
+    if (amount < expectedAmount) {
       console.warn(
-        `[SePay] Thiếu tiền cho đơn ${checkInCode}: nhận ${amount}đ / cần ${booking.totalPrice}đ`,
+        `[SePay] Thiếu tiền cho đơn ${checkInCode}: nhận ${amount}đ / cần ${expectedAmount}đ`,
       );
       return res.json({
         success: true,
-        message: "Số tiền chuyển khoản nhỏ hơn tổng tiền đơn",
+        message: "Số tiền chuyển khoản nhỏ hơn số tiền cần thanh toán",
       });
     }
 
@@ -112,6 +121,29 @@ router.post("/sepay", async (req, res) => {
       booking.checkInCode = buildCheckInCode(booking._id);
     }
     await booking.save();
+
+    // Gửi email vé QR Check-in qua Gmail bất đồng bộ (không block phản hồi về SePay)
+    booking
+      .populate([
+        { path: "user", select: "name email" },
+        { path: "court", select: "name" },
+      ])
+      .then((populated) =>
+        sendBookingTicketEmail({
+          to: populated.user?.email,
+          customerName: populated.user?.name,
+          courtName: populated.court?.name,
+          date: populated.date,
+          startTime: populated.startTime,
+          endTime: populated.endTime,
+          totalPrice: populated.totalPrice,
+          walletUsed: populated.walletUsed || 0,
+          checkInCode: populated.checkInCode,
+        }),
+      )
+      .catch((mailErr) =>
+        console.error("[Email Error]:", mailErr.message),
+      );
 
     console.log(
       `[SePay] ✅ Đã tự động xác nhận đơn ${booking.checkInCode} (+${amount.toLocaleString("vi-VN")}đ)`,

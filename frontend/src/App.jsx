@@ -1,3 +1,4 @@
+
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "./context/AuthContext";
@@ -23,6 +24,8 @@ import EventsPage from "./pages/EventsPage";
 import EventDetailPage from "./pages/EventDetailPage";
 import MyRegistrationsPage from "./pages/MyRegistrationsPage";
 import ReviewPage from "./pages/ReviewPage";
+import ProfilePage from "./pages/ProfilePage";
+
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminCourts from "./pages/admin/AdminCourts";
 import AdminBookings from "./pages/admin/AdminBookings";
@@ -49,6 +52,7 @@ import POSShift from "./pages/pos/POSShift";
 import RacketServiceDesk from "./components/RacketServiceDesk";
 import PaymentResult from "./pages/PaymentResult";
 import RacketServicePage from "./pages/RacketServicePage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 
 export default function App() {
   return (
@@ -65,9 +69,20 @@ export default function App() {
                   <Routes>
                     <Route path="/" element={<HomePage />} />
                     <Route path="/login" element={<LoginPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                     <Route path="/register" element={<RegisterPage />} />
                     <Route path="/courts" element={<CourtsPage />} />
                     <Route path="/schedule" element={<ScheduleMatrixPage />} />
+
+                    <Route
+                      path="/profile"
+                      element={
+                        <PrivateRoute>
+                          <ProfilePage />
+                        </PrivateRoute>
+                      }
+                    />
+
                     <Route
                       path="/book/:courtId"
                       element={
@@ -172,6 +187,7 @@ export default function App() {
             <Route path="shift" element={<POSShift />} />
           </Route>
         </Routes>
+
         <Toaster
           position="top-right"
           toastOptions={{

@@ -28,6 +28,7 @@ import {
   X,
   RefreshCw,
   AlertTriangle,
+  Wallet,
 } from "lucide-react";
 
 const DEFAULT_EXPIRE_MINUTES = 15;
@@ -47,6 +48,27 @@ const STATUS_MAP = {
     text: "Đã Hủy Lịch",
     cls: "badge-cancelled",
     icon: <XCircle size={12} />,
+  },
+};
+
+const LOYALTY_THEME = {
+  Vàng: {
+    badge: "🥇 Hạng Vàng (VIP)",
+    gradient: "linear-gradient(135deg, #b45309 0%, #d97706 50%, #f59e0b 100%)",
+    benefit: "Giảm tự động 10% tiền sân cho mọi lượt đặt",
+    barColor: "#fef3c7",
+  },
+  Bạc: {
+    badge: "🥈 Hạng Bạc (Thân thiết)",
+    gradient: "linear-gradient(135deg, #334155 0%, #475569 50%, #64748b 100%)",
+    benefit: "Giảm tự động 5% tiền sân cho mọi lượt đặt",
+    barColor: "#e2e8f0",
+  },
+  Đồng: {
+    badge: "🥉 Hạng Đồng (Thành viên)",
+    gradient: "linear-gradient(135deg, #9a3412 0%, #c2410c 55%, #ea580c 100%)",
+    benefit: "Tích lũy chi tiêu để mở khóa giảm 5% (Bạc) & 10% (Vàng)",
+    barColor: "#fed7aa",
   },
 };
 
@@ -86,7 +108,6 @@ function StarPicker({ value, onChange }) {
         gap: 12,
       }}
     >
-      {/* Stars row */}
       <div style={{ display: "flex", gap: 10 }}>
         {[1, 2, 3, 4, 5].map((s) => (
           <button
@@ -121,7 +142,6 @@ function StarPicker({ value, onChange }) {
         ))}
       </div>
 
-      {/* Label pill */}
       <div
         style={{
           minHeight: 36,
@@ -162,7 +182,6 @@ function StarPicker({ value, onChange }) {
         )}
       </div>
 
-      {/* Number labels under stars */}
       <div style={{ display: "flex", gap: 10 }}>
         {[1, 2, 3, 4, 5].map((s) => (
           <div
@@ -219,7 +238,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
         animation: "fadeInUp 0.35s ease",
       }}
     >
-      {/* Card header */}
       <div
         style={{
           background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
@@ -300,7 +318,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
         </div>
       </div>
 
-      {/* Form body */}
       <form
         onSubmit={handleSubmit}
         style={{
@@ -598,10 +615,12 @@ function ReviewCard({ review, idx }) {
 /* ════════════════════════════════════════ */
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState([]);
+  const [loyalty, setLoyalty] = useState(null);
+  const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expandedBookings, setExpandedBookings] = useState({});
   const [filter, setFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState("bookings"); // 'bookings' | 'history' | 'reviews'
+  const [activeTab, setActiveTab] = useState("bookings");
   const [now, setNow] = useState(Date.now());
 
   // History
@@ -616,8 +635,8 @@ export default function MyBookingsPage() {
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
   // Modal thanh toán VietQR & Vé QR Check-in
-  const [qrPayModal, setQrPayModal] = useState(null); // { booking, paymentInfo, expiresAt, loading }
-  const [ticketModal, setTicketModal] = useState(null); // booking object
+  const [qrPayModal, setQrPayModal] = useState(null);
+  const [ticketModal, setTicketModal] = useState(null);
   const [copiedField, setCopiedField] = useState("");
 
   const copyText = (text, key) => {
@@ -634,6 +653,12 @@ export default function MyBookingsPage() {
       .get("/bookings")
       .then((bookingRes) => {
         setBookings(bookingRes.data.bookings || []);
+        if (bookingRes.data.loyalty) {
+          setLoyalty(bookingRes.data.loyalty);
+        }
+        if (bookingRes.data.wallet) {
+          setWallet(bookingRes.data.wallet);
+        }
       })
       .catch(() => {
         toast.error("Không thể tải danh sách lịch đặt");
@@ -653,6 +678,9 @@ export default function MyBookingsPage() {
             (b.status === "confirmed" && b.date <= todayStr),
         ),
       );
+      if (res.data.loyalty) {
+        setLoyalty(res.data.loyalty);
+      }
     } catch {
       toast.error("Không thể tải lịch sử");
     } finally {
@@ -676,7 +704,6 @@ export default function MyBookingsPage() {
     }
   };
 
-  /* ─── Load dữ liệu khi vào trang và khi đổi tab ─── */
   useEffect(() => {
     fetchBookings();
     fetchReviews();
@@ -690,13 +717,11 @@ export default function MyBookingsPage() {
     }
   }, [activeTab]);
 
-  /* ─── Đồng hồ 1 giây cập nhật đếm ngược ─── */
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  /* ─── Mở modal VietQR kèm mốc hết hạn ─── */
   const openVietQRPayment = async (booking) => {
     setQrPayModal({
       booking,
@@ -735,7 +760,6 @@ export default function MyBookingsPage() {
     }
   };
 
-  /* ─── Polling mỗi 3 giây kiểm tra SePay Webhook (tự dừng khi hết hạn) ─── */
   useEffect(() => {
     if (!qrPayModal?.booking?._id || qrPayModal.loading) return;
     const isExpired =
@@ -776,12 +800,45 @@ export default function MyBookingsPage() {
     return () => clearInterval(timer);
   }, [qrPayModal]);
 
-  /* ─── Handlers ─── */
-  const handleCancel = async (id) => {
-    if (!window.confirm("Bạn có chắc chắn muốn hủy lịch đặt sân này?")) return;
+  const getHoursUntilStart = (dateStr, startTimeStr) => {
+    if (!dateStr || !startTimeStr) return -1;
+    const start = new Date(`${dateStr}T${startTimeStr}:00`);
+    return (start.getTime() - now) / (1000 * 60 * 60);
+  };
+
+  const handleCancel = async (booking) => {
+    let confirmMsg = "Bạn có chắc chắn muốn hủy lịch đặt sân này?";
+    if (booking.status === "pending") {
+      confirmMsg =
+        booking.walletUsed > 0
+          ? `Hủy đơn giữ chỗ này? Hệ thống sẽ hoàn lại ${booking.walletUsed.toLocaleString("vi-VN")}đ đã tạm trừ về Ví BadmintonHub.`
+          : "Hủy đơn giữ chỗ này ngay lập tức để nhả sân? (Đơn chưa thanh toán nên không mất phí)";
+    } else if (booking.status === "confirmed") {
+      const hoursLeft = getHoursUntilStart(booking.date, booking.startTime);
+      const noRefundQuotaLeft =
+        wallet && wallet.monthlyRefundRemaining <= 0;
+      const quotaNote = wallet
+        ? ` (còn ${wallet.monthlyRefundRemaining}/${wallet.monthlyRefundLimit} lượt hoàn tháng này)`
+        : "";
+
+      if (hoursLeft >= 24) {
+        confirmMsg = noRefundQuotaLeft
+          ? `Bạn đã dùng hết ${wallet.monthlyRefundLimit}/${wallet.monthlyRefundLimit} lượt hủy có hoàn tiền trong tháng nên đơn này sẽ hoàn 0đ. Vẫn xác nhận hủy?`
+          : `Hủy trước 24 giờ: Hoàn 100% tiền sân vào Ví BadmintonHub${quotaNote}. Xác nhận hủy?`;
+      } else if (hoursLeft >= 2) {
+        confirmMsg = noRefundQuotaLeft
+          ? `Bạn đã dùng hết ${wallet.monthlyRefundLimit}/${wallet.monthlyRefundLimit} lượt hủy có hoàn tiền trong tháng nên đơn này sẽ hoàn 0đ. Vẫn xác nhận hủy?`
+          : `Hủy trước 2–24 giờ: Hoàn 50% tiền sân vào Ví BadmintonHub${quotaNote}. Xác nhận hủy?`;
+      } else {
+        confirmMsg =
+          "Hủy dưới 2 giờ trước giờ chơi: Không được hoàn tiền (0%). Bạn vẫn muốn hủy?";
+      }
+    }
+
+    if (!window.confirm(confirmMsg)) return;
     try {
-      await api.delete(`/bookings/${id}`);
-      toast.success("Hủy lịch thành công");
+      const res = await api.delete(`/bookings/${booking._id}`);
+      toast.success(res.data?.message || "Hủy lịch thành công");
       fetchBookings();
     } catch (err) {
       toast.error(err.response?.data?.message || "Hủy thất bại");
@@ -835,7 +892,44 @@ export default function MyBookingsPage() {
       )
     : 0;
 
-  // Tính thời gian còn lại cho modal VietQR đang mở
+  // Dữ liệu thẻ thành viên (ưu tiên từ backend, có fallback tính tại client)
+  const confirmedAllSpent = bookings
+    .filter((b) => b.status === "confirmed")
+    .reduce((s, b) => s + (b.totalPrice || 0), 0);
+  const effectiveLoyalty = loyalty || {
+    tier:
+      confirmedAllSpent >= 2000000
+        ? "Vàng"
+        : confirmedAllSpent >= 500000
+          ? "Bạc"
+          : "Đồng",
+    discountPercent:
+      confirmedAllSpent >= 2000000 ? 10 : confirmedAllSpent >= 500000 ? 5 : 0,
+    totalSpent: confirmedAllSpent,
+    bookingCount: counts.confirmed,
+    nextTier:
+      confirmedAllSpent >= 2000000
+        ? null
+        : confirmedAllSpent >= 500000
+          ? "Vàng"
+          : "Bạc",
+    nextTierTarget: confirmedAllSpent >= 500000 ? 2000000 : 500000,
+    remainingToNext:
+      confirmedAllSpent >= 2000000
+        ? 0
+        : (confirmedAllSpent >= 500000 ? 2000000 : 500000) - confirmedAllSpent,
+  };
+  const loyaltyTheme =
+    LOYALTY_THEME[effectiveLoyalty.tier] || LOYALTY_THEME.Đồng;
+  const loyaltyProgress = effectiveLoyalty.nextTier
+    ? Math.min(
+        100,
+        Math.round(
+          (effectiveLoyalty.totalSpent / effectiveLoyalty.nextTierTarget) * 100,
+        ),
+      )
+    : 100;
+
   const qrRemainingMs = qrPayModal?.expiresAt
     ? Math.max(0, new Date(qrPayModal.expiresAt).getTime() - now)
     : 0;
@@ -843,7 +937,6 @@ export default function MyBookingsPage() {
     Math.floor((qrRemainingMs % 60000) / 1000),
   ).padStart(2, "0")}`;
 
-  /* ─── Tabs config ─── */
   const TABS = [
     {
       id: "bookings",
@@ -865,7 +958,6 @@ export default function MyBookingsPage() {
     },
   ];
 
-  /* ════════════════════════════════ RENDER ═══════════════════════════════ */
   return (
     <div className="animate-fadeIn has-bottom-nav">
       {/* ── HEADER ── */}
@@ -882,7 +974,7 @@ export default function MyBookingsPage() {
               fontSize: "clamp(20px, 4vw, 26px)",
               fontWeight: 900,
               color: "white",
-              marginBottom: 4,
+              marginBottom: 6,
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
@@ -890,18 +982,81 @@ export default function MyBookingsPage() {
           >
             <Calendar size={24} /> Lịch Của Tôi
           </h1>
-          <p
+
+          <div
             style={{
-              fontSize: 13,
-              color: "rgba(255,255,255,0.8)",
-              fontWeight: 500,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
               marginBottom: 20,
             }}
           >
-            {bookings.length} lịch đặt • {myReviews.length} đánh giá
-          </p>
+            <p
+              style={{
+                fontSize: 13,
+                color: "rgba(255,255,255,0.85)",
+                fontWeight: 500,
+                margin: 0,
+              }}
+            >
+              {bookings.length} lịch đặt • {myReviews.length} đánh giá
+            </p>
+            {!loading && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("history");
+                  setSelectedBooking(null);
+                  setSubmitSuccess(false);
+                }}
+                title="Xem chi tiết hạng thành viên & tiến độ tích lũy"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  background: "rgba(255,255,255,0.2)",
+                  border: "1px solid rgba(255,255,255,0.35)",
+                  color: "white",
+                  borderRadius: 999,
+                  padding: "3px 11px",
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  fontFamily: "Be Vietnam Pro, sans-serif",
+                }}
+              >
+                {loyaltyTheme.badge}
+                {effectiveLoyalty.discountPercent > 0
+                  ? ` · Giảm ${effectiveLoyalty.discountPercent}%`
+                  : ""}
+              </button>
+            )}
+            {!loading && wallet && (
+              <Link
+                to="/profile?tab=wallet"
+                title="Xem lịch sử giao dịch Ví BadmintonHub"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  background: "rgba(255,255,255,0.2)",
+                  border: "1px solid rgba(255,255,255,0.35)",
+                  color: "white",
+                  borderRadius: 999,
+                  padding: "3px 11px",
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  textDecoration: "none",
+                }}
+              >
+                <Wallet size={13} />
+                Ví: {(wallet.balance || 0).toLocaleString("vi-VN")}đ · Còn{" "}
+                {wallet.monthlyRefundRemaining}/{wallet.monthlyRefundLimit} lượt hoàn
+              </Link>
+            )}
+          </div>
 
-          {/* ── 3-tab switcher ── */}
           <div
             style={{
               display: "grid",
@@ -985,7 +1140,6 @@ export default function MyBookingsPage() {
         {/* ══════════ TAB: LỊCH ĐẶT ══════════ */}
         {activeTab === "bookings" && (
           <>
-            {/* Status filter */}
             <div
               style={{
                 background: "white",
@@ -1270,13 +1424,79 @@ export default function MyBookingsPage() {
                           </div>
                           <div
                             style={{
-                              fontSize: 22,
-                              fontWeight: 900,
-                              color: "var(--primary)",
+                              display: "flex",
+                              alignItems: "baseline",
+                              gap: 8,
+                              flexWrap: "wrap",
                             }}
                           >
-                            {b.totalPrice?.toLocaleString("vi-VN")}đ
+                            <div
+                              style={{
+                                fontSize: 22,
+                                fontWeight: 900,
+                                color: "var(--primary)",
+                              }}
+                            >
+                              {b.totalPrice?.toLocaleString("vi-VN")}đ
+                            </div>
+                            {b.discountAmount > 0 && (
+                              <span
+                                style={{
+                                  fontSize: 12,
+                                  color: "#94a3b8",
+                                  textDecoration: "line-through",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {(
+                                  b.originalPrice ||
+                                  b.totalPrice + b.discountAmount
+                                ).toLocaleString("vi-VN")}
+                                đ
+                              </span>
+                            )}
                           </div>
+                          {b.discountAmount > 0 && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#b45309",
+                                marginTop: 2,
+                              }}
+                            >
+                              Ưu đãi hạng {b.loyaltyTierApplied || "thành viên"}{" "}
+                              (-{b.discountPercent}% · -
+                              {b.discountAmount.toLocaleString("vi-VN")}đ)
+                            </div>
+                          )}
+                          {b.walletUsed > 0 && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#0b7f47",
+                                marginTop: 2,
+                              }}
+                            >
+                              Đã dùng Ví BadmintonHub: -{b.walletUsed.toLocaleString("vi-VN")}đ
+                              {b.status === "pending" &&
+                                ` · Còn thanh toán QR: ${Math.max(0, (b.totalPrice || 0) - b.walletUsed).toLocaleString("vi-VN")}đ`}
+                            </div>
+                          )}
+                          {b.status === "cancelled" && b.refundAmount > 0 && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#0284c7",
+                                marginTop: 2,
+                              }}
+                            >
+                              ✓ Đã hoàn {b.refundAmount.toLocaleString("vi-VN")}đ (
+                              {b.refundPercent}%) vào Ví BadmintonHub
+                            </div>
+                          )}
                           {b.priceBreakdown?.length > 0 && (
                             <button
                               onClick={() => toggleBreakdown(b._id)}
@@ -1326,7 +1546,6 @@ export default function MyBookingsPage() {
                             </div>
                           )}
 
-                          {/* Vé QR Check-in cho đơn đã xác nhận */}
                           {b.status === "confirmed" && (
                             <div
                               style={{
@@ -1380,7 +1599,6 @@ export default function MyBookingsPage() {
                             </div>
                           )}
 
-                          {/* Đánh giá (nếu đã chơi xong) */}
                           {b.status === "confirmed" && b.date <= today && (
                             <button
                               onClick={() => {
@@ -1409,29 +1627,29 @@ export default function MyBookingsPage() {
                             </button>
                           )}
 
-                          {b.status !== "cancelled" &&
-                            b.date > today &&
-                            !b.checkedIn && (
-                              <button
-                                onClick={() => handleCancel(b._id)}
-                                style={{
-                                  background: "#ffeaea",
-                                  color: "#c62828",
-                                  border: "1px solid #ffcdd2",
-                                  padding: "8px 16px",
-                                  borderRadius: 999,
-                                  fontSize: 12,
-                                  fontWeight: 800,
-                                  cursor: "pointer",
-                                  fontFamily: "Be Vietnam Pro, sans-serif",
-                                  transition: "all 0.2s",
-                                }}
-                              >
-                                Hủy lịch
-                              </button>
-                            )}
+                          {(b.status === "pending" ||
+                            (b.status === "confirmed" &&
+                              !b.checkedIn &&
+                              getHoursUntilStart(b.date, b.startTime) > 0)) && (
+                            <button
+                              onClick={() => handleCancel(b)}
+                              style={{
+                                background: "#ffeaea",
+                                color: "#c62828",
+                                border: "1px solid #ffcdd2",
+                                padding: "8px 16px",
+                                borderRadius: 999,
+                                fontSize: 12,
+                                fontWeight: 800,
+                                cursor: "pointer",
+                                fontFamily: "Be Vietnam Pro, sans-serif",
+                                transition: "all 0.2s",
+                              }}
+                            >
+                              Hủy lịch
+                            </button>
+                          )}
 
-                          {/* Thanh toán VietQR động cho booking pending còn hạn */}
                           {b.status === "pending" && !isHoldExpired && (
                             <button
                               onClick={() => openVietQRPayment(b)}
@@ -1567,7 +1785,116 @@ export default function MyBookingsPage() {
         {/* ══════════ TAB: LỊCH SỬ ══════════ */}
         {activeTab === "history" && (
           <>
-            {/* Stats */}
+            {/* ── THẺ THÀNH VIÊN & TIẾN ĐỘ LÊN HẠNG ── */}
+            {!loading && (
+              <div
+                style={{
+                  background: loyaltyTheme.gradient,
+                  color: "white",
+                  borderRadius: 18,
+                  padding: "18px 20px",
+                  marginBottom: 16,
+                  boxShadow: "0 10px 24px rgba(15,23,42,0.14)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        background: "rgba(255,255,255,0.2)",
+                        border: "1px solid rgba(255,255,255,0.3)",
+                        padding: "4px 12px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <Award size={14} /> {loyaltyTheme.badge}
+                    </div>
+                    <div style={{ fontSize: 13, opacity: 0.92, fontWeight: 600 }}>
+                      {loyaltyTheme.benefit}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 11, opacity: 0.8, fontWeight: 600 }}>
+                      Chi tiêu tích lũy ({effectiveLoyalty.bookingCount} đơn đã
+                      xác nhận)
+                    </div>
+                    <div
+                      style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}
+                    >
+                      {effectiveLoyalty.totalSpent.toLocaleString("vi-VN")}đ
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 14 }}>
+                  <div
+                    style={{
+                      height: 8,
+                      borderRadius: 999,
+                      background: "rgba(255,255,255,0.22)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${loyaltyProgress}%`,
+                        height: "100%",
+                        borderRadius: 999,
+                        background: loyaltyTheme.barColor,
+                        transition: "width 0.5s ease",
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginTop: 6,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      opacity: 0.92,
+                    }}
+                  >
+                    {effectiveLoyalty.nextTier ? (
+                      <span>
+                        Chi thêm{" "}
+                        <strong>
+                          {effectiveLoyalty.remainingToNext.toLocaleString(
+                            "vi-VN",
+                          )}
+                          đ
+                        </strong>{" "}
+                        để lên hạng <strong>{effectiveLoyalty.nextTier}</strong>{" "}
+                        (giảm{" "}
+                        {effectiveLoyalty.nextTier === "Bạc" ? "5%" : "10%"}{" "}
+                        tiền sân)
+                      </span>
+                    ) : (
+                      <span>
+                        🎉 Bạn đã đạt hạng cao nhất — Giảm 10% mọi lượt đặt sân!
+                      </span>
+                    )}
+                    <span>{loyaltyProgress}%</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div
               style={{
                 display: "grid",
@@ -1660,7 +1987,6 @@ export default function MyBookingsPage() {
               ))}
             </div>
 
-            {/* History list */}
             <div
               style={{
                 background: "white",

@@ -553,6 +553,7 @@ h4 {
   top: 0;
   z-index: 50;
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .alob-header-top {
@@ -5133,4 +5134,238 @@ a.admin-stat-card:hover {
   display: inline-block !important;
   vertical-align: -2px;
   margin-right: 6px;
+}
+/* ============================================================
+   BADMINTONHUB ADMIN — KHUNG BO ĐỒNG BỘ & RESPONSIVE (2K / LAPTOP)
+   ============================================================ */
+
+.admin-layout {
+  background: #f3f6f4;
+  min-height: 100vh;
+}
+
+.admin-layout .admin-sidebar {
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.03);
+}
+
+.admin-layout .admin-sidebar-header {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.admin-layout .admin-sidebar-nav {
+  padding: 12px 12px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.admin-layout .admin-sidebar-group {
+  margin-bottom: 14px;
+}
+
+.admin-layout .admin-sidebar-group:last-child {
+  margin-bottom: 0;
+}
+
+.admin-layout .admin-sidebar-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  padding: 6px 10px 6px;
+  margin-top: 2px;
+}
+
+.admin-layout .admin-sidebar-link {
+  border-radius: 10px;
+  height: 38px;
+  padding: 0 11px;
+  margin-bottom: 2px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-layout .admin-sidebar-link:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.admin-layout .admin-sidebar-link--active,
+.admin-layout .admin-sidebar-link--active:hover {
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+  font-weight: 600 !important;
+  box-shadow: inset 3px 0 0 #059669;
+}
+
+.admin-layout .admin-sidebar-badge-count {
+  margin-left: auto;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 7px;
+  min-width: 20px;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.admin-layout .admin-sidebar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+/* Khung nội dung tự co giãn theo màn 2K & Laptop */
+.admin-layout .admin-main {
+  flex: 1;
+  min-width: 0;
+  background: #f3f6f4;
+  padding: 0 !important;
+}
+
+.admin-layout .admin-content-shell {
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+}
+
+.admin-layout .admin-content-shell .admin-page-content,
+.admin-layout .admin-content-shell .rsd,
+.admin-layout .admin-content-shell .admin-products,
+.admin-layout .admin-content-shell .admin-pos,
+.admin-layout .admin-content-shell .admin-rentals {
+  padding: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* Khung bo tiêu đề đầu trang cho cả 15 trang */
+.admin-layout .admin-page-header,
+.admin-layout .rsd-head,
+.admin-layout .admin-pos-header {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0d9d57;
+  border-radius: 16px;
+  padding: 18px 24px;
+  margin-bottom: 20px;
+  align-items: center;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.admin-layout .admin-page-title,
+.admin-layout .rsd-title {
+  font-size: 21px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  margin-bottom: 2px;
+}
+
+.admin-layout .admin-page-subtitle,
+.admin-layout .rsd-subtitle {
+  font-size: 13.5px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Khung bo thanh tìm kiếm & bộ lọc */
+.admin-layout .admin-toolbar,
+.admin-layout .admin-filter-tabs,
+.admin-layout .rsd-toolbar,
+.admin-layout .admin-filter-bar {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.admin-layout .admin-card .admin-toolbar,
+.admin-layout .admin-card .admin-filter-tabs,
+.admin-layout .admin-table-wrap .admin-toolbar,
+.admin-layout .admin-table-wrap .admin-filter-tabs {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+/* Khung bo card, bảng, trạng thái trống */
+.admin-layout .admin-card,
+.admin-layout .admin-table-wrap,
+.admin-layout .admin-table-wrapper,
+.admin-layout .admin-stat-card,
+.admin-layout .admin-rental-card,
+.admin-layout .admin-pos-cart {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.admin-layout .admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-layout .admin-empty {
+  background: #ffffff;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 48px 24px;
+  margin-bottom: 20px;
+}
+
+.admin-layout .admin-card .admin-empty,
+.admin-layout .admin-table-wrap .admin-empty,
+.admin-layout .admin-table-wrapper .admin-empty {
+  border: none;
+  margin-bottom: 0;
+  padding: 40px 20px;
+}
+
+/* Responsive cho màn 2K, Laptop và Mobile */
+@media (min-width: 1800px) {
+  .admin-layout .admin-content-shell {
+    padding: 28px 36px 52px;
+  }
+}
+
+@media (max-width: 1440px) {
+  .admin-layout .admin-content-shell {
+    padding: 18px 20px 36px;
+  }
+  .admin-layout .admin-page-header,
+  .admin-layout .rsd-head,
+  .admin-layout .admin-pos-header {
+    padding: 16px 20px;
+    margin-bottom: 16px;
+  }
+  .admin-layout .admin-table th,
+  .admin-layout .admin-table td {
+    padding: 11px 14px;
+    font-size: 13px;
+  }
+  .admin-layout .admin-pos-grid {
+    grid-template-columns: 1fr 340px;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .admin-layout .admin-content-shell {
+    padding: 16px 14px 32px;
+  }
 }
