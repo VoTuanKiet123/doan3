@@ -16,11 +16,21 @@ const generateToken = (id) => {
   });
 };
 
-// @desc    Đăng ký tài khoản
+// @desc    Đăng ký tài khoản (luôn ép cứng role = "user", không nhận role từ client)
 // @route   POST /api/auth/register
 const register = async (req, res) => {
   try {
-    const { name, email, password, phone, role } = req.body;
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    const phone = req.body.phone ? String(req.body.phone).trim() : "";
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Vui lòng nhập đầy đủ họ tên, email và mật khẩu",
+      });
+    }
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -29,15 +39,13 @@ const register = async (req, res) => {
         .json({ success: false, message: "Email đã được sử dụng" });
     }
 
-    // Chỉ admin mới được tạo tài khoản pos_staff
-    const userRole = role === "pos_staff" ? "pos_staff" : "user";
-
+    // Luôn tạo tài khoản thường; quyền pos_staff/admin chỉ được cấp từ trang Quản trị
     const user = await User.create({
       name,
       email,
       password,
       phone,
-      role: userRole,
+      role: "user",
     });
 
     const token = generateToken(user._id);
@@ -64,7 +72,8 @@ const register = async (req, res) => {
 // @route   POST /api/auth/login
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const { password } = req.body;
 
     if (!email || !password) {
       return res

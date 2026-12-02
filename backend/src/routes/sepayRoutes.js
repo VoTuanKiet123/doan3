@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const router = express.Router();
 const Booking = require("../models/Booking");
@@ -6,21 +7,34 @@ const { sendBookingTicketEmail } = require("../services/emailService");
 const buildCheckInCode = (id) =>
   `BHUB-${String(id).slice(-6).toUpperCase()}`;
 
+const isSafeKeyMatch = (provided, expected) => {
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+};
+
 // @desc    Nhận biến động số dư từ SePay Webhook để tự động xác nhận thanh toán
 // @route   POST /api/webhooks/sepay
 router.post("/sepay", async (req, res) => {
   try {
-    // 1. Xác thực API Key từ SePay (Header: Authorization: Apikey <KEY>)
+    // 1. Xác thực API Key từ SePay theo cơ chế fail-closed (Header: Authorization: Apikey <KEY>)
     const expectedKey = (process.env.SEPAY_API_KEY || "").trim();
-    if (expectedKey) {
-      const authHeader = String(req.headers.authorization || "").trim();
-      const match = authHeader.match(/^Apikey\s+(.+)$/i);
-      const providedKey = match ? match[1].trim() : "";
-      if (providedKey !== expectedKey) {
-        return res
-          .status(401)
-          .json({ success: false, message: "Sai SePay API Key" });
-      }
+    if (!expectedKey) {
+      console.error("[SePay] Chưa cấu hình SEPAY_API_KEY trong biến môi trường.");
+      return res.status(500).json({
+        success: false,
+        message: "Webhook SePay chưa được cấu hình bảo mật trên server",
+      });
+    }
+
+    const authHeader = String(req.headers.authorization || "").trim();
+    const match = authHeader.match(/^Apikey\s+(.+)$/i);
+    const providedKey = match ? match[1].trim() : "";
+    if (!providedKey || !isSafeKeyMatch(providedKey, expectedKey)) {
+      return res
+        .status(401)
+        .json({ success: false, message: "Sai SePay API Key" });
     }
 
     const { transferType, transferAmount, content, code, description } =
