@@ -25,13 +25,76 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    avatar: {
+      type: String,
+      default: "",
+    },
     role: {
       type: String,
       enum: ["user", "admin", "pos_staff"],
       default: "user",
     },
+
+    // Quên mật khẩu (OTP 6 số)
+    resetOtpHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    resetOtpExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    resetOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    resetOtpLastSentAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+
+    // Thông tin ví điện tử
+    walletBalance: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    walletTransactions: [
+      {
+        type: {
+          type: String,
+          enum: ["refund", "payment", "adjustment"],
+          required: true,
+        },
+        amount: {
+          type: Number,
+          required: true,
+        },
+        balanceAfter: {
+          type: Number,
+          required: true,
+        },
+        description: {
+          type: String,
+          default: "",
+        },
+        booking: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Booking",
+          default: null,
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
   },
-  { timestamps: true },
+  { timestamps: true }
 );
 
 // Hash password before saving

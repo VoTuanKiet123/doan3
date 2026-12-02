@@ -24,76 +24,106 @@ import {
   X,
 } from "lucide-react";
 
-const sidebarLinks = [
+const sidebarGroups = [
   {
-    to: "/admin",
-    icon: <LayoutDashboard size={18} />,
-    label: "Dashboard",
-    end: true,
-  },
-  { to: "/admin/courts", icon: <Volleyball size={18} />, label: "Quản lý sân" },
-  { to: "/admin/events", icon: <Trophy size={18} />, label: "Giải đấu" },
-  {
-    to: "/admin/bookings",
-    icon: <ClipboardList size={18} />,
-    label: "Đặt sân",
-  },
-  {
-    to: "/admin/pricing",
-    icon: <DollarSign size={18} />,
-    label: "Quản lý giá",
+    title: "Tổng quan",
+    links: [
+      {
+        to: "/admin",
+        icon: <LayoutDashboard size={18} />,
+        label: "Dashboard",
+        end: true,
+      },
+      {
+        to: "/admin/analytics",
+        icon: <BarChart3 size={18} />,
+        label: "Thống kê",
+      },
+    ],
   },
   {
-    to: "/admin/maintenance",
-    icon: <Wrench size={18} />,
-    label: "Bảo trì sân",
+    title: "Vận hành sân",
+    links: [
+      {
+        to: "/admin/courts",
+        icon: <Volleyball size={18} />,
+        label: "Quản lý sân",
+      },
+      {
+        to: "/admin/bookings",
+        icon: <ClipboardList size={18} />,
+        label: "Đặt sân",
+      },
+      {
+        to: "/admin/pricing",
+        icon: <DollarSign size={18} />,
+        label: "Quản lý giá",
+      },
+      {
+        to: "/admin/maintenance",
+        icon: <Wrench size={18} />,
+        label: "Bảo trì sân",
+      },
+      {
+        to: "/admin/inspections",
+        icon: <ClipboardList size={18} />,
+        label: "Báo cáo kiểm tra",
+      },
+      {
+        to: "/admin/events",
+        icon: <Trophy size={18} />,
+        label: "Giải đấu",
+      },
+    ],
   },
   {
-    to: "/admin/racket-service",
-    icon: <Scissors size={18} />,
-    label: "Dịch vụ vợt",
+    title: "Bán hàng & Dịch vụ",
+    links: [
+      {
+        to: "/admin/pos",
+        icon: <ShoppingCart size={18} />,
+        label: "Bán hàng (POS)",
+      },
+      {
+        to: "/admin/products",
+        icon: <Package size={18} />,
+        label: "Sản phẩm & Kho",
+      },
+      {
+        to: "/admin/rentals",
+        icon: <RotateCcw size={18} />,
+        label: "Thuê thiết bị",
+      },
+      {
+        to: "/admin/racket-service",
+        icon: <Scissors size={18} />,
+        label: "Dịch vụ vợt",
+      },
+    ],
   },
   {
-    to: "/admin/inspections",
-    icon: <ClipboardList size={18} />,
-    label: "Báo cáo kiểm tra",
-  },
-  {
-    to: "/admin/analytics",
-    icon: <BarChart3 size={18} />,
-    label: "Thống kê",
-  },
-  {
-    to: "/admin/pos",
-    icon: <ShoppingCart size={18} />,
-    label: "Bán hàng (POS)",
-  },
-  {
-    to: "/admin/products",
-    icon: <Package size={18} />,
-    label: "Sản phẩm & Kho",
-  },
-  {
-    to: "/admin/rentals",
-    icon: <RotateCcw size={18} />,
-    label: "Thuê thiết bị",
-  },
-  {
-    to: "/admin/users",
-    icon: <Users size={18} />,
-    label: "Người dùng",
-  },
-  {
-    to: "/admin/cancellation-policy",
-    icon: <ShieldAlert size={18} />,
-    label: "Chính sách huỷ",
-  },
-  {
-    to: "/admin/settings",
-    icon: <Settings size={18} />,
-    label: "Cấu hình hệ thống",
+    title: "Hệ thống",
+    links: [
+      {
+        to: "/admin/users",
+        icon: <Users size={18} />,
+        label: "Người dùng",
+      },
+      {
+        to: "/admin/cancellation-policy",
+        icon: <ShieldAlert size={18} />,
+        label: "Chính sách huỷ",
+      },
+      {
+        to: "/admin/settings",
+        icon: <Settings size={18} />,
+        label: "Cấu hình hệ thống",
+      },
+    ],
   },
 ];
+
+const allSidebarLinks = sidebarGroups.flatMap((g) => g.links);
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
@@ -116,7 +146,7 @@ export default function AdminLayout() {
   }, []);
 
   const currentLabel =
-    sidebarLinks.find((l) =>
+    allSidebarLinks.find((l) =>
       l.end ? location.pathname === l.to : location.pathname.startsWith(l.to),
     )?.label || "Quản trị";
 
@@ -146,37 +176,29 @@ export default function AdminLayout() {
         </div>
 
         <nav className="admin-sidebar-nav">
-          <div className="admin-sidebar-section-label">Menu chính</div>
-          {sidebarLinks.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              onClick={closeMenu}
-              className={({ isActive }) =>
-                `admin-sidebar-link ${isActive ? "admin-sidebar-link--active" : ""}`
-              }
-            >
-              <span className="admin-sidebar-link-icon">{link.icon}</span>
-              <span>{link.label}</span>
-              {link.to === "/admin/inspections" && pendingInspections > 0 && (
-                <span
-                  style={{
-                    marginLeft: "auto",
-                    background: "#b42323",
-                    color: "white",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    borderRadius: 999,
-                    padding: "1px 8px",
-                    minWidth: 20,
-                    textAlign: "center",
-                  }}
+          {sidebarGroups.map((group) => (
+            <div key={group.title} className="admin-sidebar-group">
+              <div className="admin-sidebar-section-label">{group.title}</div>
+              {group.links.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.end}
+                  onClick={closeMenu}
+                  className={({ isActive }) =>
+                    `admin-sidebar-link ${isActive ? "admin-sidebar-link--active" : ""}`
+                  }
                 >
-                  {pendingInspections}
-                </span>
-              )}
-            </NavLink>
+                  <span className="admin-sidebar-link-icon">{link.icon}</span>
+                  <span>{link.label}</span>
+                  {link.to === "/admin/inspections" && pendingInspections > 0 && (
+                    <span className="admin-sidebar-badge-count">
+                      {pendingInspections}
+                    </span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
@@ -193,7 +215,11 @@ export default function AdminLayout() {
           </NavLink>
           <div className="admin-sidebar-user">
             <div className="admin-sidebar-avatar">
-              {user?.name?.charAt(0)?.toUpperCase() || "A"}
+              {user?.avatar ? (
+                <img src={user.avatar} alt={user?.name || "Admin"} />
+              ) : (
+                user?.name?.charAt(0)?.toUpperCase() || "A"
+              )}
             </div>
             <div className="admin-sidebar-user-info">
               <div className="admin-sidebar-user-name">{user?.name}</div>
@@ -225,7 +251,10 @@ export default function AdminLayout() {
           </button>
           <span className="admin-mobile-bar-title">{currentLabel}</span>
         </div>
-        <Outlet />
+
+        <div className="admin-content-shell">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

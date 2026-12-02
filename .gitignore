@@ -1,3 +1,27 @@
-﻿
+﻿# Dependencies
+node_modules/
+
+# Environment variables (chặn tuyệt đối không push lên GitHub)
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# Build outputs
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
 # Du lieu MongoDB chay tren may (tu tao khi khong ket noi duoc Atlas)
 data/mongo/
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
