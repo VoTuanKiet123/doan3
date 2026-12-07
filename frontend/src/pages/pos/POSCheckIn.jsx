@@ -110,26 +110,41 @@ export default function POSCheckIn() {
   }, [showServicePicker]);
 
   // ============ SEARCH ============
-  const handleSearch = async () => {
-    if (!searchQuery.trim() || searchQuery.trim().length < 2) {
-      toast.error("Vui lòng nhập ít nhất 2 ký tự");
-      return;
-    }
-    setSearching(true);
-    setSelectedBooking(null);
-    try {
-      const res = await api.get("/pos/bookings/search", {
-        params: { q: searchQuery, date: searchDate },
-      });
-      setSearchResults(res.data.bookings);
-      if (res.data.bookings.length === 0) {
-        toast("Không tìm thấy booking nào", { icon: "🔍" });
+  const fetchBookingsByDate = useCallback(
+    async (query, date, notifyEmpty = false) => {
+      const trimmed = String(query || "").trim();
+      if (trimmed.length === 1) {
+        toast.error("Vui lòng nhập ít nhất 2 ký tự");
+        return;
       }
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Lỗi tìm kiếm");
-    } finally {
-      setSearching(false);
-    }
+      setSearching(true);
+      setSelectedBooking(null);
+      try {
+        const params = { date };
+        if (trimmed) params.q = trimmed;
+        const res = await api.get("/pos/bookings/search", { params });
+        const list = res.data.bookings || [];
+        setSearchResults(list);
+        if (notifyEmpty && list.length === 0) {
+          toast("Không tìm thấy booking nào", { icon: "🔍" });
+        }
+      } catch (err) {
+        toast.error(err.response?.data?.message || "Lỗi tìm kiếm");
+      } finally {
+        setSearching(false);
+      }
+    },
+    [],
+  );
+
+  // Tự động tải toàn bộ booking của ngày đang chọn khi vừa vào trang hoặc khi đổi ngày
+  useEffect(() => {
+    fetchBookingsByDate(searchQuery, searchDate, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchDate, fetchBookingsByDate]);
+
+  const handleSearch = async () => {
+    await fetchBookingsByDate(searchQuery, searchDate, true);
   };
 
   // ============ VIEW DETAIL ============
@@ -1264,18 +1279,14 @@ export default function POSCheckIn() {
                 <label className="text-sm font-medium text-gray-700 block mb-2">
                   Phương thức thanh toán
                 </label>
-                <div className="flex gap-2">
-                  {["cash", "transfer", "vnpay_qr"].map((m) => (
+                <div className="grid grid-cols-2 gap-2">
+                  {["cash", "transfer"].map((m) => (
                     <button
                       key={m}
                       onClick={() => setCheckoutPaymentMethod(m)}
-                      className={`flex-1 py-2.5 rounded-lg border-2 font-medium text-sm transition ${checkoutPaymentMethod === m ? "border-green-500 bg-green-50 text-green-700" : "border-gray-200 text-gray-500"}`}
+                      className={`py-2.5 rounded-lg border-2 font-medium text-sm transition ${checkoutPaymentMethod === m ? "border-green-500 bg-green-50 text-green-700" : "border-gray-200 text-gray-500"}`}
                     >
-                      {m === "cash"
-                        ? "💵 Tiền mặt"
-                        : m === "transfer"
-                          ? "🏦 Chuyển khoản"
-                          : "📱 VNPay QR"}
+                      {m === "cash" ? "💵 Tiền mặt" : "🏦 Chuyển khoản"}
                     </button>
                   ))}
                 </div>

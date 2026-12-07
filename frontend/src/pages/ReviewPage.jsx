@@ -24,6 +24,7 @@ function StarPicker({ value, onChange, size = 36 }) {
         {[1, 2, 3, 4, 5].map(s => (
           <button
             key={s}
+            type="button"
             onClick={() => onChange(s)}
             onMouseEnter={() => setHovered(s)}
             onMouseLeave={() => setHovered(0)}
@@ -92,7 +93,7 @@ function ReviewCard({ review, idx }) {
 
       {/* Stars */}
       <div style={{ display: 'flex', gap: 3, marginBottom: 10 }}>
-        {[1,2,3,4,5].map(s => (
+        {[1, 2, 3, 4, 5].map(s => (
           <Star key={s} size={16} fill={s <= review.rating ? starColor : 'none'} color={s <= review.rating ? starColor : '#d1d5db'} strokeWidth={1.5} />
         ))}
       </div>
@@ -238,7 +239,6 @@ export default function ReviewPage() {
       setMyReviews(myRes.data.reviews || []);
       setReviewable(ableRes.data.bookings || []);
 
-      // Nếu có booking được chọn sẵn từ state
       if (preselectedBookingId && ableRes.data.bookings) {
         const found = ableRes.data.bookings.find(b => b._id === preselectedBookingId);
         if (found) { setSelectedBooking(found); setActiveTab('write'); }
@@ -259,12 +259,11 @@ export default function ReviewPage() {
     setActiveTab('my');
   };
 
-  // Avg rating
   const avgRating = myReviews.length
     ? (myReviews.reduce((s, r) => s + r.rating, 0) / myReviews.length).toFixed(1)
     : 0;
 
-  const ratingDist = [5,4,3,2,1].map(star => ({
+  const ratingDist = [5, 4, 3, 2, 1].map(star => ({
     star,
     count: myReviews.filter(r => r.rating === star).length,
   }));
@@ -274,10 +273,23 @@ export default function ReviewPage() {
       {/* Header */}
       <div style={{ background: 'linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fbbf24 100%)', padding: '28px 16px 56px' }}>
         <div style={{ maxWidth: 800, margin: '0 auto' }}>
-          <Link to="/my-bookings" style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, marginBottom: 16 }}>
-            <ArrowLeft size={14} /> Quay lại
-          </Link>
-          <h1 style={{ fontSize: 'clamp(20px, 4vw, 28px)', fontWeight: 900, color: 'white', marginBottom: 6, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ marginBottom: 12 }}>
+            <Link
+              to="/my-bookings"
+              style={{
+                color: 'rgba(255,255,255,0.9)',
+                fontSize: 13,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <ArrowLeft size={14} /> Quay lại
+            </Link>
+          </div>
+          <h1 style={{ fontSize: 'clamp(20px, 4vw, 28px)', fontWeight: 900, color: 'white', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Star size={24} fill="white" /> Đánh Giá Sân
           </h1>
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: 500 }}>
@@ -332,16 +344,14 @@ export default function ReviewPage() {
         {/* =========== TAB: VIẾT ĐÁNH GIÁ =========== */}
         {activeTab === 'write' && (
           <>
-            {/* Success state */}
             {submitted && (
               <div style={{ background: 'linear-gradient(135deg, #e8f8ef, #d1fae5)', borderRadius: 16, border: '1.5px solid #6ee7b7', padding: '24px', textAlign: 'center', marginBottom: 16, animation: 'fadeInUp 0.4s ease' }}>
-                <CheckCircle size={48} color="#0D9D57" style={{ marginBottom: 12 }} />
+                <CheckCircle size={48} color="#0D9D57" style={{ margin: '0 auto 12px', display: 'block' }} />
                 <h3 style={{ fontWeight: 900, fontSize: 18, color: '#0D9D57', marginBottom: 6 }}>Cảm ơn bạn đã đánh giá! 🎉</h3>
                 <p style={{ fontSize: 13, color: '#16a34a' }}>Đánh giá của bạn sẽ giúp ích rất nhiều cho cộng đồng.</p>
               </div>
             )}
 
-            {/* Form card */}
             {selectedBooking ? (
               <div style={{ background: 'white', borderRadius: 20, border: '1px solid var(--border)', boxShadow: '0 8px 32px rgba(0,0,0,0.08)', padding: '24px', animation: 'fadeInUp 0.4s ease' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
@@ -355,7 +365,6 @@ export default function ReviewPage() {
                 <ReviewForm booking={selectedBooking} onSubmitted={handleSubmitted} />
               </div>
             ) : (
-              /* Pick a booking */
               <div>
                 <div style={{ background: 'white', borderRadius: 16, border: '1px solid var(--border)', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', overflow: 'hidden', marginBottom: 12 }}>
                   <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -370,11 +379,11 @@ export default function ReviewPage() {
 
                   {loading ? (
                     <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {[1,2].map(i => <div key={i} className="skeleton" style={{ height: 72, borderRadius: 10 }} />)}
+                      {[1, 2].map(i => <div key={i} className="skeleton" style={{ height: 72, borderRadius: 10 }} />)}
                     </div>
                   ) : reviewable.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '48px 20px' }}>
-                      <ThumbsUp size={48} style={{ color: '#d1d5db', marginBottom: 12 }} />
+                      <ThumbsUp size={48} style={{ color: '#d1d5db', margin: '0 auto 12px', display: 'block' }} />
                       <p style={{ fontWeight: 800, fontSize: 15, color: 'var(--text-primary)', marginBottom: 6 }}>Không có buổi chơi nào chờ đánh giá</p>
                       <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>Bạn đã đánh giá tất cả các buổi chơi rồi! 🎉</p>
                     </div>
@@ -425,11 +434,11 @@ export default function ReviewPage() {
           <>
             {loading ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {[1,2,3].map(i => <div key={i} className="skeleton" style={{ height: 140, borderRadius: 16 }} />)}
+                {[1, 2, 3].map(i => <div key={i} className="skeleton" style={{ height: 140, borderRadius: 16 }} />)}
               </div>
             ) : myReviews.length === 0 ? (
               <div style={{ background: 'white', borderRadius: 20, border: '1px solid var(--border)', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', padding: '56px 20px', textAlign: 'center' }}>
-                <Star size={64} style={{ color: '#fbbf24', marginBottom: 16 }} />
+                <Star size={64} style={{ color: '#fbbf24', margin: '0 auto 16px', display: 'block' }} />
                 <h3 style={{ fontWeight: 800, fontSize: 18, color: 'var(--text-primary)', marginBottom: 8 }}>Bạn chưa có đánh giá nào</h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: 13, maxWidth: 280, margin: '0 auto 24px' }}>
                   Hãy đánh giá sau khi chơi xong để chia sẻ trải nghiệm của bạn!
@@ -449,20 +458,17 @@ export default function ReviewPage() {
               </div>
             ) : (
               <>
-                {/* Rating overview */}
                 <div style={{ background: 'white', borderRadius: 20, border: '1px solid var(--border)', boxShadow: '0 4px 16px rgba(0,0,0,0.06)', padding: '20px', marginBottom: 16, display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
-                  {/* Big avg */}
                   <div style={{ textAlign: 'center', minWidth: 80 }}>
                     <div style={{ fontSize: 48, fontWeight: 900, color: '#f59e0b', lineHeight: 1 }}>{avgRating}</div>
                     <div style={{ display: 'flex', gap: 2, justifyContent: 'center', margin: '6px 0' }}>
-                      {[1,2,3,4,5].map(s => (
+                      {[1, 2, 3, 4, 5].map(s => (
                         <Star key={s} size={14} fill={s <= Math.round(avgRating) ? '#f59e0b' : 'none'} color={s <= Math.round(avgRating) ? '#f59e0b' : '#d1d5db'} strokeWidth={1.5} />
                       ))}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{myReviews.length} đánh giá</div>
                   </div>
 
-                  {/* Distribution */}
                   <div style={{ flex: 1, minWidth: 160 }}>
                     {ratingDist.map(({ star, count }) => (
                       <div key={star} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
@@ -482,7 +488,6 @@ export default function ReviewPage() {
                   </div>
                 </div>
 
-                {/* Reviews list */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {myReviews.map((r, idx) => (
                     <ReviewCard key={r._id} review={r} idx={idx} />

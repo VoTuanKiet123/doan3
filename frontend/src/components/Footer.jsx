@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Wrench, Activity, Music, MessageCircle, Home, Volleyball, Calendar, Sparkles, HelpCircle, Phone, Lock, FileText, MapPin, Mail, Clock } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 export default function Footer() {
+  const { user } = useAuth();
   const year = new Date().getFullYear();
 
   return (
@@ -56,9 +58,11 @@ export default function Footer() {
             <Link to="/racket-service" className="footer-link">
               <Wrench size={14} /> Theo dõi sửa vợt
             </Link>
-            <Link to="/register" className="footer-link">
-              <Sparkles size={14} /> Đăng ký miễn phí
-            </Link>
+            {!user && (
+              <Link to="/register" className="footer-link">
+                <Sparkles size={14} /> Đăng ký miễn phí
+              </Link>
+            )}
           </div>
         </div>
 

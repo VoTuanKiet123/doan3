@@ -1,7 +1,9 @@
+
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "./context/AuthContext";
 import {
+  GuestRoute,
   PrivateRoute,
   AdminRoute,
   StaffRoute,
@@ -16,12 +18,15 @@ import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import CourtsPage from "./pages/CourtsPage";
+import ScheduleMatrixPage from "./pages/ScheduleMatrixPage";
 import BookingPage from "./pages/BookingPage";
 import MyBookingsPage from "./pages/MyBookingsPage";
 import EventsPage from "./pages/EventsPage";
 import EventDetailPage from "./pages/EventDetailPage";
 import MyRegistrationsPage from "./pages/MyRegistrationsPage";
 import ReviewPage from "./pages/ReviewPage";
+import ProfilePage from "./pages/ProfilePage";
+
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminCourts from "./pages/admin/AdminCourts";
 import AdminBookings from "./pages/admin/AdminBookings";
@@ -48,6 +53,7 @@ import POSShift from "./pages/pos/POSShift";
 import RacketServiceDesk from "./components/RacketServiceDesk";
 import PaymentResult from "./pages/PaymentResult";
 import RacketServicePage from "./pages/RacketServicePage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 
 export default function App() {
   return (
@@ -63,9 +69,35 @@ export default function App() {
                 <main className="flex-1">
                   <Routes>
                     <Route path="/" element={<HomePage />} />
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/register" element={<RegisterPage />} />
+                    <Route
+                      path="/login"
+                      element={
+                        <GuestRoute>
+                          <LoginPage />
+                        </GuestRoute>
+                      }
+                    />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route
+                      path="/register"
+                      element={
+                        <GuestRoute>
+                          <RegisterPage />
+                        </GuestRoute>
+                      }
+                    />
                     <Route path="/courts" element={<CourtsPage />} />
+                    <Route path="/schedule" element={<ScheduleMatrixPage />} />
+
+                    <Route
+                      path="/profile"
+                      element={
+                        <PrivateRoute>
+                          <ProfilePage />
+                        </PrivateRoute>
+                      }
+                    />
+
                     <Route
                       path="/book/:courtId"
                       element={
@@ -100,7 +132,10 @@ export default function App() {
                         </PrivateRoute>
                       }
                     />
-                    <Route path="/racket-service" element={<RacketServicePage />} />
+                    <Route
+                      path="/racket-service"
+                      element={<RacketServicePage />}
+                    />
                     <Route path="/payment/result" element={<PaymentResult />} />
                     <Route path="/payment/return" element={<PaymentResult />} />
                   </Routes>
@@ -126,8 +161,14 @@ export default function App() {
             <Route path="pricing" element={<AdminPricing />} />
             <Route path="maintenance" element={<AdminMaintenance />} />
             <Route path="racket-service" element={<RacketServiceDesk />} />
-            <Route path="maintenance/calendar" element={<MaintenanceCalendar />} />
-            <Route path="maintenance/:id" element={<MaintenanceTicketDetail />} />
+            <Route
+              path="maintenance/calendar"
+              element={<MaintenanceCalendar />}
+            />
+            <Route
+              path="maintenance/:id"
+              element={<MaintenanceTicketDetail />}
+            />
             <Route path="inspections" element={<AdminInspections />} />
             <Route path="events" element={<AdminEvents />} />
             <Route path="pos" element={<AdminPOS />} />
@@ -161,6 +202,7 @@ export default function App() {
             <Route path="shift" element={<POSShift />} />
           </Route>
         </Routes>
+
         <Toaster
           position="top-right"
           toastOptions={{

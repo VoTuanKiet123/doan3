@@ -46,12 +46,12 @@ const generateOrderId = () => {
  */
 const createPayment = async (req, res) => {
   try {
-    const { bookingId, amount, orderInfo } = req.body;
+    const { bookingId, orderInfo } = req.body;
 
-    if (!bookingId || !amount || amount <= 0) {
+    if (!bookingId) {
       return res.status(400).json({
         success: false,
-        message: "Thiếu thông tin: bookingId, amount",
+        message: "Thiếu thông tin: bookingId",
       });
     }
 
@@ -64,11 +64,45 @@ const createPayment = async (req, res) => {
       });
     }
 
+    // Chỉ chủ đơn hoặc nhân viên/admin mới được tạo thanh toán cho booking này
+    const isStaff = ["admin", "pos_staff"].includes(req.user?.role);
+    const isOwner =
+      booking.user && booking.user.toString() === req.user?._id?.toString();
+    if (!isOwner && !isStaff) {
+      return res.status(403).json({
+        success: false,
+        message: "Bạn không có quyền thanh toán đơn đặt sân này",
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Đơn đặt sân này đã được thanh toán",
+      });
+    }
+
     // Chỉ cho phép thanh toán khi booking ở trạng thái pending hoặc confirmed
     if (!["pending", "confirmed"].includes(booking.status)) {
       return res.status(400).json({
         success: false,
         message: `Không thể thanh toán. Trạng thái hiện tại: ${booking.status}`,
+      });
+    }
+
+    // Tính số tiền cần thanh toán từ DB (không tin amount do client gửi lên)
+    const amount =
+      booking.payableAmount > 0
+        ? booking.payableAmount
+        : Math.max(
+            0,
+            Number(booking.totalPrice || 0) - Number(booking.walletUsed || 0),
+          );
+
+    if (amount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Số tiền cần thanh toán không hợp lệ",
       });
     }
 
@@ -279,6 +313,14 @@ const handleIpnUrl = async (req, res) => {
       });
     }
 
+    // === KIỂM TRA KHỚP SỐ TIỀN THEO CHUẨN VNPAY ===
+    if (Math.round(Number(amount)) !== Math.round(Number(transaction.amount))) {
+      console.warn(
+        `[VNPay IPN] Sai lệch số tiền cho ${txnRef}: VNPay=${amount}, DB=${transaction.amount}`,
+      );
+      return res.json({ RspCode: "04", Message: "Invalid amount" });
+    }
+
     // Cập nhật transaction
     transaction.vnpTransactionNo = transactionNo || "";
     transaction.vnpResponseCode = responseCode || "";
@@ -301,6 +343,9 @@ const handleIpnUrl = async (req, res) => {
         const booking = await Booking.findById(transaction.booking);
         if (booking) {
           booking.paymentStatus = "paid";
+          if (booking.status === "pending") {
+            booking.status = "confirmed";
+          }
 
           // Nếu là POS QR → tự động check-out luôn
           if (transaction.metadata?.source === "pos") {

@@ -179,11 +179,11 @@ export default function EventDetailPage() {
 
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         {ev.posterUrl && (
-          <div className="w-full max-h-72 bg-gray-100 overflow-hidden border-b border-gray-200">
+          <div className="w-full bg-slate-950 overflow-hidden rounded-t-xl border-b border-gray-200">
             <img
               src={ev.posterUrl}
               alt={ev.name}
-              className="w-full h-full max-h-72 object-cover"
+              className="w-full h-auto max-h-[560px] object-contain mx-auto block"
             />
           </div>
         )}

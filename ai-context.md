@@ -10,19 +10,28 @@
 
 ## 2. Tiến độ & Luồng công việc (Workflow & Tasks)
 
-- [x] **ĐÃ HOÀN THÀNH:**
-  - [x] Đăng ký / Đăng nhập (Frontend + Backend Node.js/MongoDB cơ bản).
-  - [x] Giao diện Admin cơ bản (CRUD Sân, CRUD Người dùng).
-  - [x] Giao diện Trang chủ và luồng Đặt sân vãng lai.
-  - [x] **Tính năng Đặt lịch cố định (Theo tháng).**
-  - [x] **Tính năng Bảo trì sân (Maintenance) — bản cơ bản:** Phiếu bảo trì (`Pending` → `In Progress` → `Completed` / `Cancelled`), xử lý xung đột lịch đặt (đổi sân / hủy hoàn tiền / bảo trì khẩn cấp), đồng bộ trạng thái sân trên UI. _(Bản nâng cao: kiểm tra sân & báo cáo lên Admin, mã phiếu, tự bảo trì & nhật ký thực hiện, nghiệm thu — đang làm bên dưới; bảo trì định kỳ tự động để sau.)_
-  - [x] **Tính năng Bán dịch vụ sân (Court Services & POS Product):** bán nước/đồ ăn, thuê vợt (có cọc), quản lý tồn kho `Products`.
-  - [x] **Tính năng Thống kê & Báo cáo doanh thu (Analytics & Reporting).**
-  - [x] **Actor Nhân viên POS — Mô hình "Mở phiên/Tab" (Check-in/Check-out):** `status` và `paymentStatus` tách độc lập, bán dịch vụ gộp vào màn Check-in.
-  - [x] **Quản lý Quỹ tiền lẻ định mức (Cash Float / Imprest System):** `ShiftReport`, đóng ca, bàn giao ca.
+> **Cập nhật gần nhất:** 2026-12-03 — Toàn bộ các phân hệ cốt lõi đã hoàn thiện và kiểm thử PASS (**210+ test cases** gồm Maintenance v2 P1–P7, Events 69/69, Core Flows 47/47; Frontend `vite build` thành công).
 
-- [/] **ĐANG LÀM (TẬP TRUNG CHÍNH):**
-  - [ ] **Bảo trì sân nâng cao (Court Maintenance v2) — Kiểm tra & Báo cáo → Phiếu bảo trì → Tự bảo trì → Nghiệm thu:** *(chốt 2026-11-08: MỘT người làm toàn bộ, bỏ phương án chia 2 người — giữ nguyên mã việc N1.x/N2.x để đối chiếu)*
+- [x] **ĐÃ HOÀN THÀNH:**
+  - [x] **Xác thực & Tài khoản:** Đăng ký / Đăng nhập (JWT, chuẩn hóa email lowercase, ép cứng `role: "user"` khi tự đăng ký để chặn leo thang `pos_staff`), Quên mật khẩu qua OTP email (`ForgotPasswordPage.jsx`, `emailService.js`), Hồ sơ cá nhân (`ProfilePage.jsx`), phân quyền `user` / `pos_staff` / `admin`.
+  - [x] **Giao diện Admin & Cấu hình:** CRUD Sân, CRUD Người dùng, Quy tắc giá động theo khung giờ (`PricingRule`), Chính sách hủy sân (`CancellationPolicy`), Cấu hình hệ thống (`SystemSettings`), đồng bộ giao diện Admin.
+  - [x] **Đặt sân & Lịch trống:** Trang chủ, Lưới lịch trống theo ngày (`ScheduleMatrixPage.jsx`), Đặt sân vãng lai (kiểm tra trùng lịch bằng MongoDB + tự dọn đơn giữ chỗ quá hạn), **Đặt lịch cố định theo tháng** (`fixed-monthly`, preview xung đột, hủy theo batch), Đánh giá sân (`ReviewPage.jsx`), **Ví điện tử** (hoàn tiền hủy sân vào ví, trừ ví khi đặt).
+  - [x] **Thanh toán đa kênh & Check-in QR:**
+    - **VietQR MB Bank + SePay Webhook** (`sepayRoutes.js`): tự động đối soát chuyển khoản theo mã `BHUB-XXXXXX`, xác thực API Key theo cơ chế **fail-closed** + `crypto.timingSafeEqual`, tự gửi email vé QR check-in (`emailService.js`).
+    - **VNPay Sandbox (Online Redirect + POS QR + IPN)** (`vnpayController.js`, `vnpayService.js`, `Transaction.js`, `PaymentResult.jsx`): tính số tiền cần thu trực tiếp từ DB (không tin `amount` từ client), kiểm tra chủ đơn, IPN verify chữ ký `HMAC SHA512` + đối chiếu số tiền (`RspCode: "04"`) + idempotent (`RspCode: "02"`), tự `confirmed` đơn và dọn giao dịch hết hạn.
+  - [x] **Bán dịch vụ sân (Court Services & POS Product):** bán nước/đồ ăn, thuê vợt (có cọc), quản lý tồn kho `Products` (chặn bán vượt tồn kho).
+  - [x] **Actor Nhân viên POS — Mô hình "Mở phiên/Tab" (Check-in/Check-out):** `status` và `paymentStatus` tách độc lập, walk-in tự mở phiên, quét QR check-in (`html5-qrcode`), bán dịch vụ gộp vào màn Check-in, **Quản lý Quỹ tiền lẻ định mức (`ShiftReport`)**, mở/đóng ca & bàn giao ca.
+  - [x] **Thống kê & Báo cáo doanh thu (Analytics & Reporting):** Dashboard, doanh thu ngày/tháng, công suất lấp đầy (loại trừ giờ đóng sân bảo trì), lợi nhuận ròng, phân tích khách hàng, báo cáo bảo trì & xuất báo cáo (`AdminAnalytics.jsx`, Aggregation Pipeline + `recharts`).
+  - [x] **Bảo trì sân nâng cao (Court Maintenance v2 — Phase 1–7):** Đã hoàn thành toàn bộ quy trình kiểm soát chéo (Kiểm tra & Báo cáo → Sân tự tạm ngưng khi lỗi nghiêm trọng → Admin tạo phiếu có mã `BT-YYMMDD-NNN` → POS tự bảo trì & ghi nhật ký `MaintenanceLog` → Nghiệm thu `Inspection acceptance` → Admin duyệt mở sân → Lịch bảo trì & Thống kê chi phí/downtime). Verified: `testMaintenanceV2.js` (28/28), `testPhase4API.js` (15/15), `testPhase5API.js` (27/27), `testPhase6API.js` (14/14), `testPhase7API.js` (13/13). *(Còn lại ở backlog: upload ảnh hiện trường và N1.12 cron bảo trì định kỳ tự động.)*
+  - [x] **Quản lý giải đấu & Sự kiện (Events):** Đã hoàn thành toàn bộ Phase 1–3 (`EventType`, `Event`, `Registration`, upload ảnh bìa `uploadEventPoster.js`, CAS guard chống race condition khi đua slot cuối, Top 5 chung cuộc, màn khách `/events`, `/events/:id`, `/my-registrations`, màn admin `AdminEvents.jsx`). Verified: `testEventsAPI.js` (**69/69 đạt**).
+  - [x] **Dịch vụ căng dây & sửa vợt (`RacketServiceTicket`) — bản cơ bản:** Đã hoàn thành tiếp nhận phiếu tại quầy/Admin (`RacketServiceDesk.jsx`), quản lý vòng đời trạng thái (`received → in_progress → completed → picked_up / cancelled`), khách tra cứu công khai theo mã phiếu + SĐT (`/api/racket-services/lookup`, `RacketServicePage.jsx`) và xem phiếu của mình (`/api/racket-services/my`). *(Còn lại ở backlog: quản lý từng cây vợt cho thuê `Racket`, vợt mượn tạm, bảo hành dịch vụ tích hợp & trừ kho dây tự động.)*
+  - [x] **Tăng cường bảo mật & Cấu hình (2026-12-02):** Chặn leo thang quyền ở `/api/auth/register`, SePay webhook fail-closed + `timingSafeEqual`, VNPay không tin `amount` từ client + IPN check số tiền, CORS đọc `FRONTEND_URL` từ `.env`, tách secrets ra `.env` / `.env.example`.
+
+---
+
+## 2B. Chi tiết kỹ thuật các module đã triển khai (Tài liệu tham khảo)
+
+- [x] **Bảo trì sân nâng cao (Court Maintenance v2) — ĐÃ HOÀN THÀNH Phase 1–7:** *(chốt 2026-11-08: MỘT người làm toàn bộ, bỏ phương án chia 2 người — giữ nguyên mã việc N1.x/N2.x để đối chiếu)*
     - **Mục tiêu:** Nâng bản bảo trì cơ bản (đã xong) lên đúng quy trình quản lý sân ngoài đời: nhân viên trực sân **kiểm tra sân và báo cáo lỗi lên Admin**; Admin **tạo phiếu bảo trì** (có mã tra cứu) và **không cho khách đặt/thuê sân đó**; nhân viên **tự bảo trì** và ghi nhật ký; sau sửa nhân viên **kiểm tra lại**, Admin **duyệt** thì sân mới mở lại. **Dùng lại model `Maintenance` hiện có** (nhóm gọi là `MaintenanceTicket`) và toàn bộ luồng xung đột lịch đặt đã làm — chỉ **mở rộng**, không viết lại, không tạo bảng song song.
 
     - **Vai trò (KHÔNG thêm actor mới):**
@@ -175,8 +184,8 @@
       7. Chặn đúng quy tắc: sửa/xóa phiếu `Completed`; xóa phiếu đã có nhật ký (chỉ được Hủy); bấm Hoàn thành khi chưa có lần kiểm tra lại đạt; nhân viên POS thử tạo/hủy phiếu.
       8. Số liệu trên báo cáo (chi phí, thời gian đóng sân, tỷ lệ đạt) khớp với dữ liệu phiếu và nhật ký.
 
-  - [ ] **Quản lý giải đấu — PLAN CHỐT 2026-11-23, chưa code (agent đọc mục này trước khi làm):**
-    > **TRẠNG THÁI 2026-11-23:** Code XONG toàn bộ Phase 1–3 (backend: 3 model + eventService + eventController + 3 routes + seedEvents.js + testEventsAPI.js; frontend: EventsPage/EventDetailPage/MyRegistrationsPage/AdminEvents + utils/events.js + nav + route). **CHƯA CHẠY** `node backend/testEventsAPI.js` và build frontend (môi trường chặn execute lúc code xong) — chạy pass cả hai trước khi coi là xong Phase. Slotrace dùng CAS guard (`registeredCount: $eq giá trị vừa đọc`) thay `$expr`, an toàn mọi version Mongo.
+  - [x] **Quản lý giải đấu — ĐÃ HOÀN THÀNH Phase 1–3 (Verified 69/69):**
+    > **TRẠNG THÁI 2026-12-03:** Đã code xong và **chạy PASS toàn bộ** `node backend/testEventsAPI.js` (**69/69 đạt**, gồm cả upload ảnh bìa poster `uploadEventPoster.js` và đua slot cuối dùng CAS guard) + build frontend thành công. Đã merge vào nhánh chính.
     - **Phạm vi:** loại sự kiện, sự kiện, nhà tài trợ (text thô), đăng ký, danh sách đăng ký, kết quả Top 5 chung cuộc. **Ngoài phạm vi:** chat AI, bracket/xếp trận, lệ phí/thanh toán, chặn lịch đặt sân theo sự kiện.
     - **Vai trò:** BTC = `admin` (không thêm role mới). Khách đăng ký = `user` (bắt buộc đăng nhập).
     - **Diễn giải chốt (mô hình phẳng):** 1 sự kiện = 1 pool đăng ký, KHÔNG có nội dung thi đấu con (đơn nam/đôi nữ…). Sau này muốn chia nội dung ⇒ thêm `category` vào `Registration` + `results`, đụng form đăng ký + màn admin ⇒ hỏi trước khi đổi.
@@ -216,8 +225,10 @@
       7. Sự kiện `cancelled` → đăng ký cũ báo sự kiện đã hủy, không đăng ký mới được.
     - **Giới hạn cố ý (nâng cấp khi cần, không làm bây giờ):** tên sponsor text thô (không cộng tiền/không báo cáo theo sponsor — sẽ đổi `[{name, amount}]` + migrate 1 script); Top 5 gõ tay nên không đối chiếu được với `Registration`; `registeredCount` maintain bằng `$inc` — nếu ai xóa cứng dữ liệu đăng ký thì phải count lại bằng script (repo toàn xóa mềm nên tạm an toàn).
 
-- [ ] **SẮP LÀM (BACKLOG):**
-  - [ ] **Dịch vụ căng dây & sửa vợt (Racket Stringing & Repair Service) + nâng cấp quản lý vợt cho thuê:**
+- [ ] **SẮP LÀM (BACKLOG / HƯỚNG PHÁT TRIỂN):**
+  - [ ] **Bảo trì định kỳ tự động (N1.12)** (`MaintenancePlan` + cron `node-cron`) & hạ tầng upload ảnh hiện trường cho kiểm tra/bảo trì sân.
+  - [ ] **Dịch vụ căng dây & sửa vợt (mở rộng nâng cao) + quản lý vợt cho thuê theo từng cây:**
+    > **Trạng thái hiện tại:** Đã hoàn thành bản cơ bản của `RacketServiceTicket` (tạo phiếu, tra cứu công khai mã+SĐT, chuyển vòng đời trạng thái `received → in_progress → completed → picked_up / cancelled`, giao diện POS/Admin & khách hàng). Phần bên dưới là thiết kế mở rộng cho giai đoạn sau (bảo hành dịch vụ tích hợp, trừ kho dây tự động, cho mượn vợt tạm, quản lý từng cây vợt `Racket`).
     - **Phạm vi (đã chốt):** Sân chỉ có **vợt cho thuê** và **dịch vụ căng dây/sửa vợt cho khách**. Sân **không bán vợt**, nên **không làm** module bảo hành của hãng và không có luồng gửi hãng sửa. Chỉ có **bảo hành dịch vụ của chính sân** (căng lại miễn phí nếu lỗi do thợ, trong thời hạn ngắn), tích hợp thẳng vào phiếu dịch vụ.
 
     - **PHẦN A — Phiếu dịch vụ căng dây/sửa vợt (trọng tâm):**
@@ -326,22 +337,14 @@
       4. Vợt mượn tạm + quản lý `Racket` theo vòng đời, `RacketInspection`, phí hư hỏng nối vào cọc Check-out.
       5. Báo cáo và cảnh báo (trễ hẹn, chờ lấy lâu, tồn kho dây thấp).
 
-  - [ ] **Tích hợp cổng thanh toán VNPay (Sandbox) — dùng chung cho Online & POS.**
-    - **Trạng thái hiện tại:** mới xong **giao diện cơ bản**. **Chưa có** backend tạo giao dịch, xử lý IPN, sinh QR. Cấu hình đã có trong `backend/.env`: `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `VNP_URL`, `VNP_RETURN_URL`, `VNP_IPN_URL` (cần ngrok khi test local).
-    - **Model `Transaction`:**
-      ```
-      { _id, orderId (duy nhất, dùng làm vnp_TxnRef),
-        bookingId (ref, optional), serviceOrderId (ref, optional), serviceTicketId (ref, optional),
-        amount, method: "vnpay" | "cash" | "transfer",
-        type: "payment" | "refund", status: "pending" | "success" | "failed",
-        vnpTransactionNo, vnpResponseCode, vnpBankCode, createdAt, paidAt }
-      ```
-    - **Luồng Online (Redirect):** tạo `Transaction` (`pending`) → build URL (`vnp_Amount` x100, `vnp_TxnRef`, `vnp_OrderInfo`, `vnp_ReturnUrl`, `vnp_IpAddr`...; sort alphabet; ký `HMAC SHA512` bằng `VNP_HASH_SECRET`) → redirect → `VNP_RETURN_URL` chỉ để hiển thị UI, **không dùng để xác nhận thanh toán** → IPN verify chữ ký, `vnp_ResponseCode = "00"` thì cập nhật `Transaction.status = success`, `paymentStatus = paid`. Trả đúng JSON `{RspCode, Message}` cho VNPay.
-    - **Luồng POS (VNPAY-QR):** nhân viên chọn chuyển khoản ở Check-out → backend sinh QR → frontend hiển thị và polling theo `orderId` → IPN về cùng endpoint → tự cập nhật `Transaction`, `Booking`/phiếu dịch vụ, `ShiftReport.totalTransferIn`, không cần nhân viên xác nhận tay.
-    - **Trường hợp đặc biệt:** khách đóng trình duyệt (IPN vẫn chạy ngầm); giao dịch `pending` quá X phút thì cron chuyển `failed`; IPN gọi trùng thì idempotent (trả `RspCode: "02"` nếu đã `success`).
-    - **Bảo mật:** `VNP_HASH_SECRET` chỉ ở Backend; luôn verify chữ ký ở IPN; `.env` không commit, cập nhật `.env.example` (không chứa giá trị thật).
-    - **Thủ công song song:** chạy `ngrok http <port>` khi test, cập nhật `VNP_IPN_URL` mỗi lần đổi URL; test bằng thẻ test của Sandbox VNPay.
-  - [ ] Làm chuẩn chỉnh lại phần Auth (JWT, Refresh Token, Quên mật khẩu, OTP, Phân quyền Middleware — cần mở rộng role `pos_staff`, tùy chọn `technician`).
+  - [x] **Tích hợp cổng thanh toán VNPay (Sandbox) — ĐÃ HOÀN THÀNH (dùng chung Online Redirect & POS QR):**
+    - **Trạng thái hiện tại:** Đã hoàn thiện cả Backend (`vnpayController.js`, `vnpayService.js`, `vnpayRoutes.js`, `Transaction.js`) và Frontend (`PaymentResult.jsx`).
+    - **Bảo mật đã bổ sung (2026-12-02):** `createPayment` tự tính `amount` từ `booking` trong DB (không tin `amount` từ client), kiểm tra quyền chủ đơn/nhân viên; `handleIpnUrl` verify chữ ký `HMAC SHA512`, đối chiếu khớp số tiền (`RspCode: "04"`), chống xử lý trùng (`RspCode: "02"`), tự chuyển `booking.status = "confirmed"` khi thanh toán online thành công. Đã có `cleanupExpiredTransactions` chạy định kỳ.
+    - **Lưu ý khi test local với Sandbox thật:** chạy `ngrok http <port>`, cập nhật `VNP_IPN_URL` trong `backend/.env` (không commit `.env`), test bằng thẻ Sandbox VNPay.
+  - [ ] **Bảo mật nâng cao & Tối ưu hiệu năng (Hướng phát triển):**
+    - Auth nâng cao: Refresh Token / HttpOnly Cookie, thêm `helmet`, `express-rate-limit`, validate payload tập trung (`zod`/`joi`).
+    - Real-time (Socket.io / SSE) cho sơ đồ sân và bảng điều phối POS.
+    - Tối ưu Frontend: Code-splitting (`React.lazy` + `Suspense` trong `App.jsx` để giảm chunk chính ~1.37 MB), refactor các file controller/page kích thước lớn, dọn cảnh báo ESLint React 19, chuyển `mongodb-memory-server` sang `devDependencies`.
 
 ## 3. Quy ước viết code (Coding Standards)
 

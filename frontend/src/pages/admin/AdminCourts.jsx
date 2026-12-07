@@ -60,11 +60,22 @@ export default function AdminCourts() {
   const [existingImages, setExistingImages] = useState([]);
   const fileInputRef = useRef(null);
 
-  const fetchCourts = () => {
-    api.get("/courts").then((res) => {
-      setCourts(res.data.courts);
-      setLoading(false);
+  const clearSelectedFiles = () => {
+    setSelectedFiles((prev) => {
+      prev.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      return [];
     });
+  };
+
+  const fetchCourts = async () => {
+    try {
+      const res = await api.get("/courts");
+      setCourts(res.data.courts || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Không thể tải danh sách sân");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -74,7 +85,7 @@ export default function AdminCourts() {
   const openAdd = () => {
     setForm(emptyForm);
     setEditId(null);
-    setSelectedFiles([]);
+    clearSelectedFiles();
     setExistingImages([]);
     setShowModal(true);
   };
@@ -91,7 +102,7 @@ export default function AdminCourts() {
       name: court.name,
       type: cType,
       description: court.description || "",
-      pricePerHour: court.pricePerHour || DEFAULT_PRICES[cType],
+      pricePerHour: court.pricePerHour ?? DEFAULT_PRICES[cType],
       services:
         Array.isArray(court.services) && court.services.length > 0
           ? court.services.join("\n")
@@ -100,18 +111,48 @@ export default function AdminCourts() {
       imageUrls: "",
     });
     setEditId(court._id);
-    setSelectedFiles([]);
-    setExistingImages(court.images || []);
+    clearSelectedFiles();
+    setExistingImages(Array.isArray(court.images) ? [...court.images] : []);
     setShowModal(true);
   };
 
+  const closeModal = () => {
+    clearSelectedFiles();
+    setShowModal(false);
+  };
+
+  const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"];
+  const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
   const handleFileSelect = (e) => {
-    setSelectedFiles((prev) => [...prev, ...Array.from(e.target.files)]);
+    const files = Array.from(e.target.files || []);
     e.target.value = "";
+    if (!files.length) return;
+
+    const validItems = [];
+    for (const file of files) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        toast.error(`"${file.name}" không đúng định dạng (chỉ hỗ trợ JPG, PNG, GIF, WebP)`);
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`"${file.name}" vượt quá giới hạn 5MB/ảnh`);
+        continue;
+      }
+      validItems.push({ file, previewUrl: URL.createObjectURL(file) });
+    }
+    if (validItems.length > 0) {
+      setSelectedFiles((prev) => [...prev, ...validItems]);
+    }
   };
 
   const removeSelectedFile = (index) =>
-    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setSelectedFiles((prev) => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== index);
+    });
+
   const removeExistingImage = (index) =>
     setExistingImages((prev) => prev.filter((_, i) => i !== index));
 
@@ -135,6 +176,16 @@ export default function AdminCourts() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const parsedPrice = Number(form.pricePerHour);
+    if (!form.name.trim()) {
+      toast.error("Vui lòng nhập tên sân");
+      return;
+    }
+    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+      toast.error("Giá/giờ không hợp lệ");
+      return;
+    }
+
     setSaving(true);
     try {
       const servicesArray = form.services
@@ -143,39 +194,34 @@ export default function AdminCourts() {
             .map((s) => s.trim())
             .filter(Boolean)
         : [];
+
+      // Gộp thêm URL nếu người dùng dán vào ô input nhưng quên bấm nút "Thêm"
+      const pendingUrl = form.imageUrls?.trim();
+      const keptImages = pendingUrl
+        ? [...existingImages, pendingUrl]
+        : [...existingImages];
+
       const fd = new FormData();
-      fd.append("name", form.name);
+      fd.append("name", form.name.trim());
       fd.append("type", form.type);
       fd.append("description", form.description || "");
-      fd.append("pricePerHour", form.pricePerHour);
+      fd.append("pricePerHour", String(parsedPrice));
       fd.append("services", JSON.stringify(servicesArray));
       fd.append("status", form.status);
-      selectedFiles.forEach((f) => fd.append("images", f));
-
-      const urlImages = existingImages.filter((img) => img.startsWith("http"));
-      if (urlImages.length > 0) fd.append("imageUrls", urlImages.join(","));
-
-      const localImages = existingImages.filter(
-        (img) => !img.startsWith("http"),
-      );
-      if (localImages.length > 0)
-        fd.append("keepImages", JSON.stringify(localImages));
+      fd.append("keepImages", JSON.stringify(keptImages));
+      selectedFiles.forEach((item) => fd.append("images", item.file));
 
       if (editId) {
-        await api.put(`/courts/${editId}`, fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
+        await api.put(`/courts/${editId}`, fd);
         toast.success("Cập nhật sân thành công");
       } else {
-        await api.post("/courts", fd, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
+        await api.post("/courts", fd);
         toast.success("Thêm sân thành công");
       }
-      setShowModal(false);
-      fetchCourts();
+      closeModal();
+      await fetchCourts();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Lỗi khi lưu");
+      toast.error(err.response?.data?.message || "Lỗi khi lưu thông tin sân");
     } finally {
       setSaving(false);
     }
@@ -204,11 +250,16 @@ export default function AdminCourts() {
   };
 
   const allPreviewImages = [
-    ...existingImages.map((url) => ({ type: "existing", src: url, key: url })),
-    ...selectedFiles.map((file, i) => ({
+    ...existingImages.map((url, i) => ({
+      type: "existing",
+      src: url,
+      key: `existing-${i}-${url}`,
+      existingIndex: i,
+    })),
+    ...selectedFiles.map((item, i) => ({
       type: "file",
-      src: URL.createObjectURL(file),
-      key: "file-" + i,
+      src: item.previewUrl,
+      key: `file-${i}-${item.file.name}`,
       fileIndex: i,
     })),
   ];
@@ -537,8 +588,7 @@ export default function AdminCourts() {
                           type="button"
                           onClick={() => {
                             if (img.type === "existing") {
-                              const idx = existingImages.indexOf(img.src);
-                              if (idx > -1) removeExistingImage(idx);
+                              removeExistingImage(img.existingIndex);
                             } else {
                               removeSelectedFile(img.fileIndex);
                             }
@@ -569,7 +619,7 @@ export default function AdminCourts() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
                   multiple
                   onChange={handleFileSelect}
                   style={{ display: "none" }}
@@ -620,7 +670,7 @@ export default function AdminCourts() {
               <div className="admin-modal-actions">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={closeModal}
                   className="admin-modal-cancel"
                 >
                   Huỷ

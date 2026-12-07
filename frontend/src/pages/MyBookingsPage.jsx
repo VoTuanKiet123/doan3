@@ -22,9 +22,16 @@ import {
   ChevronRight,
   ThumbsUp,
   ArrowLeft,
-  CreditCard,
-  ExternalLink,
+  QrCode,
+  Copy,
+  Check,
+  X,
+  RefreshCw,
+  AlertTriangle,
+  Wallet,
 } from "lucide-react";
+
+const DEFAULT_EXPIRE_MINUTES = 15;
 
 const STATUS_MAP = {
   pending: {
@@ -41,6 +48,27 @@ const STATUS_MAP = {
     text: "Đã Hủy Lịch",
     cls: "badge-cancelled",
     icon: <XCircle size={12} />,
+  },
+};
+
+const LOYALTY_THEME = {
+  Vàng: {
+    badge: "🥇 Hạng Vàng (VIP)",
+    gradient: "linear-gradient(135deg, #b45309 0%, #d97706 50%, #f59e0b 100%)",
+    benefit: "Giảm tự động 10% tiền sân cho mọi lượt đặt",
+    barColor: "#fef3c7",
+  },
+  Bạc: {
+    badge: "🥈 Hạng Bạc (Thân thiết)",
+    gradient: "linear-gradient(135deg, #334155 0%, #475569 50%, #64748b 100%)",
+    benefit: "Giảm tự động 5% tiền sân cho mọi lượt đặt",
+    barColor: "#e2e8f0",
+  },
+  Đồng: {
+    badge: "🥉 Hạng Đồng (Thành viên)",
+    gradient: "linear-gradient(135deg, #9a3412 0%, #c2410c 55%, #ea580c 100%)",
+    benefit: "Tích lũy chi tiêu để mở khóa giảm 5% (Bạc) & 10% (Vàng)",
+    barColor: "#fed7aa",
   },
 };
 
@@ -80,7 +108,6 @@ function StarPicker({ value, onChange }) {
         gap: 12,
       }}
     >
-      {/* Stars row */}
       <div style={{ display: "flex", gap: 10 }}>
         {[1, 2, 3, 4, 5].map((s) => (
           <button
@@ -115,7 +142,6 @@ function StarPicker({ value, onChange }) {
         ))}
       </div>
 
-      {/* Label pill */}
       <div
         style={{
           minHeight: 36,
@@ -156,7 +182,6 @@ function StarPicker({ value, onChange }) {
         )}
       </div>
 
-      {/* Number labels under stars */}
       <div style={{ display: "flex", gap: 10 }}>
         {[1, 2, 3, 4, 5].map((s) => (
           <div
@@ -213,7 +238,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
         animation: "fadeInUp 0.35s ease",
       }}
     >
-      {/* Card header */}
       <div
         style={{
           background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
@@ -294,7 +318,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
         </div>
       </div>
 
-      {/* Form body */}
       <form
         onSubmit={handleSubmit}
         style={{
@@ -304,7 +327,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
           gap: 24,
         }}
       >
-        {/* ⭐ Star picker – tiêu điểm chính */}
         <div>
           <div style={{ textAlign: "center", marginBottom: 4 }}>
             <span
@@ -329,7 +351,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
           </div>
         </div>
 
-        {/* Comment */}
         <div>
           <label
             style={{
@@ -382,7 +403,6 @@ function InlineReviewForm({ booking, onSubmitted, onBack }) {
           </div>
         </div>
 
-        {/* Submit */}
         <button
           type="submit"
           disabled={submitting || !rating}
@@ -449,7 +469,6 @@ function ReviewCard({ review, idx }) {
         animation: `fadeInUp 0.4s ease ${idx * 0.06}s both`,
       }}
     >
-      {/* Colored top bar */}
       <div
         style={{
           height: 4,
@@ -596,10 +615,12 @@ function ReviewCard({ review, idx }) {
 /* ════════════════════════════════════════ */
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState([]);
+  const [loyalty, setLoyalty] = useState(null);
+  const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expandedBookings, setExpandedBookings] = useState({});
   const [filter, setFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState("bookings"); // 'bookings' | 'history' | 'reviews'
+  const [activeTab, setActiveTab] = useState("bookings");
   const [now, setNow] = useState(Date.now());
 
   // History
@@ -613,30 +634,53 @@ export default function MyBookingsPage() {
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
+  // Modal thanh toán VietQR & Vé QR Check-in
+  const [qrPayModal, setQrPayModal] = useState(null);
+  const [ticketModal, setTicketModal] = useState(null);
+  const [copiedField, setCopiedField] = useState("");
+
+  const copyText = (text, key) => {
+    navigator.clipboard.writeText(String(text));
+    setCopiedField(key);
+    toast.success("Đã sao chép");
+    setTimeout(() => setCopiedField(""), 1800);
+  };
+
   /* ─── Fetch helpers ─── */
   const fetchBookings = () => {
-    Promise.all([api.get("/bookings"), api.get("/service-orders")])
-      .then(([bookingRes, svcRes]) => {
-        setBookings(bookingRes.data.bookings);
-        setServiceOrders(svcRes.data.data || []);
-        setLoading(false);
+    setLoading(true);
+    api
+      .get("/bookings")
+      .then((bookingRes) => {
+        setBookings(bookingRes.data.bookings || []);
+        if (bookingRes.data.loyalty) {
+          setLoyalty(bookingRes.data.loyalty);
+        }
+        if (bookingRes.data.wallet) {
+          setWallet(bookingRes.data.wallet);
+        }
       })
-      .catch(() => setLoading(false));
+      .catch(() => {
+        toast.error("Không thể tải danh sách lịch đặt");
+      })
+      .finally(() => setLoading(false));
   };
 
   const fetchHistory = async () => {
-    if (historyBookings.length > 0) return;
     setHistoryLoading(true);
     try {
       const res = await api.get("/bookings");
-      const today = new Date().toISOString().split("T")[0];
+      const todayStr = new Date().toISOString().split("T")[0];
       setHistoryBookings(
-        res.data.bookings.filter(
+        (res.data.bookings || []).filter(
           (b) =>
             b.status === "cancelled" ||
-            (b.status === "confirmed" && b.date <= today),
+            (b.status === "confirmed" && b.date <= todayStr),
         ),
       );
+      if (res.data.loyalty) {
+        setLoyalty(res.data.loyalty);
+      }
     } catch {
       toast.error("Không thể tải lịch sử");
     } finally {
@@ -662,43 +706,142 @@ export default function MyBookingsPage() {
 
   useEffect(() => {
     fetchBookings();
+    fetchReviews();
   }, []);
+
   useEffect(() => {
-    if (activeTab === "history") fetchHistory();
+    if (activeTab === "history") {
+      fetchHistory();
+    } else if (activeTab === "reviews") {
+      fetchReviews();
+    }
   }, [activeTab]);
-  useEffect(() => {
-    if (activeTab === "reviews") fetchReviews();
-  }, [activeTab]);
+
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  /* ─── Handlers ─── */
-  const handleCancel = async (id) => {
-    if (!window.confirm("Bạn có chắc chắn muốn hủy lịch đặt sân này?")) return;
+  const openVietQRPayment = async (booking) => {
+    setQrPayModal({
+      booking,
+      paymentInfo: null,
+      expiresAt: booking.expiresAt || null,
+      loading: true,
+    });
     try {
-      await api.delete(`/bookings/${id}`);
-      toast.success("Hủy lịch thành công");
-      fetchBookings();
+      const res = await api.get(`/bookings/${booking._id}/payment`);
+      if (res.data.status === "confirmed" || res.data.paymentStatus === "paid") {
+        toast.success("Đơn này đã được thanh toán!");
+        setQrPayModal(null);
+        fetchBookings();
+        setTicketModal({
+          ...booking,
+          status: "confirmed",
+          paymentStatus: "paid",
+          checkInCode: res.data.checkInCode,
+        });
+        return;
+      }
+      const rawExp = res.data.expiresAt || booking.expiresAt;
+      const expIso = rawExp
+        ? new Date(rawExp).toISOString()
+        : new Date(Date.now() + DEFAULT_EXPIRE_MINUTES * 60 * 1000).toISOString();
+
+      setQrPayModal({
+        booking,
+        paymentInfo: res.data.paymentInfo,
+        expiresAt: expIso,
+        loading: false,
+      });
     } catch (err) {
-      toast.error(err.response?.data?.message || "Hủy thất bại");
+      toast.error(err.response?.data?.message || "Không tạo được mã VietQR");
+      setQrPayModal(null);
     }
   };
 
-  // Thanh toán VNPay cho booking đang pending
-  const handleVnpayPayment = async (booking) => {
-    try {
-      const res = await api.post("/vnpay/create-payment", {
-        bookingId: booking._id,
-        amount: booking.totalPrice,
-        orderInfo: `Dat san ${booking.court?.name || ""} ${booking.date} ${booking.startTime}-${booking.endTime}`,
-      });
-      if (res.data.paymentUrl) {
-        window.location.href = res.data.paymentUrl;
+  useEffect(() => {
+    if (!qrPayModal?.booking?._id || qrPayModal.loading) return;
+    const isExpired =
+      qrPayModal.expiresAt &&
+      new Date(qrPayModal.expiresAt).getTime() <= Date.now();
+    if (isExpired) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const res = await api.get(
+          `/bookings/${qrPayModal.booking._id}/payment`,
+        );
+        if (
+          res.data.status === "confirmed" ||
+          res.data.paymentStatus === "paid"
+        ) {
+          toast.success("Đã nhận thanh toán VietQR! Đang mở vé QR Check-in.");
+          const paidBooking = {
+            ...qrPayModal.booking,
+            status: "confirmed",
+            paymentStatus: "paid",
+            checkInCode: res.data.checkInCode,
+          };
+          setQrPayModal(null);
+          fetchBookings();
+          setTicketModal(paidBooking);
+        } else if (res.data.status === "cancelled") {
+          toast.error("Đơn đặt sân đã hết hạn giữ chỗ và tự động hủy.");
+          setQrPayModal((prev) =>
+            prev ? { ...prev, expiresAt: new Date(0).toISOString() } : null,
+          );
+          fetchBookings();
+        }
+      } catch {
+        // Bỏ qua lỗi mạng tạm thời
       }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [qrPayModal]);
+
+  const getHoursUntilStart = (dateStr, startTimeStr) => {
+    if (!dateStr || !startTimeStr) return -1;
+    const start = new Date(`${dateStr}T${startTimeStr}:00`);
+    return (start.getTime() - now) / (1000 * 60 * 60);
+  };
+
+  const handleCancel = async (booking) => {
+    let confirmMsg = "Bạn có chắc chắn muốn hủy lịch đặt sân này?";
+    if (booking.status === "pending") {
+      confirmMsg =
+        booking.walletUsed > 0
+          ? `Hủy đơn giữ chỗ này? Hệ thống sẽ hoàn lại ${booking.walletUsed.toLocaleString("vi-VN")}đ đã tạm trừ về Ví BadmintonHub.`
+          : "Hủy đơn giữ chỗ này ngay lập tức để nhả sân? (Đơn chưa thanh toán nên không mất phí)";
+    } else if (booking.status === "confirmed") {
+      const hoursLeft = getHoursUntilStart(booking.date, booking.startTime);
+      const noRefundQuotaLeft =
+        wallet && wallet.monthlyRefundRemaining <= 0;
+      const quotaNote = wallet
+        ? ` (còn ${wallet.monthlyRefundRemaining}/${wallet.monthlyRefundLimit} lượt hoàn tháng này)`
+        : "";
+
+      if (hoursLeft >= 24) {
+        confirmMsg = noRefundQuotaLeft
+          ? `Bạn đã dùng hết ${wallet.monthlyRefundLimit}/${wallet.monthlyRefundLimit} lượt hủy có hoàn tiền trong tháng nên đơn này sẽ hoàn 0đ. Vẫn xác nhận hủy?`
+          : `Hủy trước 24 giờ: Hoàn 100% tiền sân vào Ví BadmintonHub${quotaNote}. Xác nhận hủy?`;
+      } else if (hoursLeft >= 2) {
+        confirmMsg = noRefundQuotaLeft
+          ? `Bạn đã dùng hết ${wallet.monthlyRefundLimit}/${wallet.monthlyRefundLimit} lượt hủy có hoàn tiền trong tháng nên đơn này sẽ hoàn 0đ. Vẫn xác nhận hủy?`
+          : `Hủy trước 2–24 giờ: Hoàn 50% tiền sân vào Ví BadmintonHub${quotaNote}. Xác nhận hủy?`;
+      } else {
+        confirmMsg =
+          "Hủy dưới 2 giờ trước giờ chơi: Không được hoàn tiền (0%). Bạn vẫn muốn hủy?";
+      }
+    }
+
+    if (!window.confirm(confirmMsg)) return;
+    try {
+      const res = await api.delete(`/bookings/${booking._id}`);
+      toast.success(res.data?.message || "Hủy lịch thành công");
+      fetchBookings();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Lỗi tạo thanh toán VNPay");
+      toast.error(err.response?.data?.message || "Hủy thất bại");
     }
   };
 
@@ -714,8 +857,11 @@ export default function MyBookingsPage() {
 
   const getHoldTimeLeft = (expiresAt) => {
     if (!expiresAt) return null;
-    const diff = Math.max(0, new Date(expiresAt).getTime() - now);
-    return `${Math.floor(diff / 60000)}:${String(Math.floor((diff % 60000) / 1000)).padStart(2, "0")}`;
+    const diff = new Date(expiresAt).getTime() - now;
+    if (diff <= 0) return "Hết hạn";
+    const mins = String(Math.floor(diff / 60000)).padStart(2, "0");
+    const secs = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
+    return `${mins}:${secs}`;
   };
 
   /* ─── Derived values ─── */
@@ -746,7 +892,51 @@ export default function MyBookingsPage() {
       )
     : 0;
 
-  /* ─── Tabs config ─── */
+  // Dữ liệu thẻ thành viên (ưu tiên từ backend, có fallback tính tại client)
+  const confirmedAllSpent = bookings
+    .filter((b) => b.status === "confirmed")
+    .reduce((s, b) => s + (b.totalPrice || 0), 0);
+  const effectiveLoyalty = loyalty || {
+    tier:
+      confirmedAllSpent >= 2000000
+        ? "Vàng"
+        : confirmedAllSpent >= 500000
+          ? "Bạc"
+          : "Đồng",
+    discountPercent:
+      confirmedAllSpent >= 2000000 ? 10 : confirmedAllSpent >= 500000 ? 5 : 0,
+    totalSpent: confirmedAllSpent,
+    bookingCount: counts.confirmed,
+    nextTier:
+      confirmedAllSpent >= 2000000
+        ? null
+        : confirmedAllSpent >= 500000
+          ? "Vàng"
+          : "Bạc",
+    nextTierTarget: confirmedAllSpent >= 500000 ? 2000000 : 500000,
+    remainingToNext:
+      confirmedAllSpent >= 2000000
+        ? 0
+        : (confirmedAllSpent >= 500000 ? 2000000 : 500000) - confirmedAllSpent,
+  };
+  const loyaltyTheme =
+    LOYALTY_THEME[effectiveLoyalty.tier] || LOYALTY_THEME.Đồng;
+  const loyaltyProgress = effectiveLoyalty.nextTier
+    ? Math.min(
+        100,
+        Math.round(
+          (effectiveLoyalty.totalSpent / effectiveLoyalty.nextTierTarget) * 100,
+        ),
+      )
+    : 100;
+
+  const qrRemainingMs = qrPayModal?.expiresAt
+    ? Math.max(0, new Date(qrPayModal.expiresAt).getTime() - now)
+    : 0;
+  const qrCountdownText = `${String(Math.floor(qrRemainingMs / 60000)).padStart(2, "0")}:${String(
+    Math.floor((qrRemainingMs % 60000) / 1000),
+  ).padStart(2, "0")}`;
+
   const TABS = [
     {
       id: "bookings",
@@ -768,7 +958,6 @@ export default function MyBookingsPage() {
     },
   ];
 
-  /* ════════════════════════════════ RENDER ═══════════════════════════════ */
   return (
     <div className="animate-fadeIn has-bottom-nav">
       {/* ── HEADER ── */}
@@ -785,7 +974,7 @@ export default function MyBookingsPage() {
               fontSize: "clamp(20px, 4vw, 26px)",
               fontWeight: 900,
               color: "white",
-              marginBottom: 4,
+              marginBottom: 6,
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
@@ -793,18 +982,81 @@ export default function MyBookingsPage() {
           >
             <Calendar size={24} /> Lịch Của Tôi
           </h1>
-          <p
+
+          <div
             style={{
-              fontSize: 13,
-              color: "rgba(255,255,255,0.8)",
-              fontWeight: 500,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
               marginBottom: 20,
             }}
           >
-            {bookings.length} lịch đặt • {myReviews.length} đánh giá
-          </p>
+            <p
+              style={{
+                fontSize: 13,
+                color: "rgba(255,255,255,0.85)",
+                fontWeight: 500,
+                margin: 0,
+              }}
+            >
+              {bookings.length} lịch đặt • {myReviews.length} đánh giá
+            </p>
+            {!loading && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("history");
+                  setSelectedBooking(null);
+                  setSubmitSuccess(false);
+                }}
+                title="Xem chi tiết hạng thành viên & tiến độ tích lũy"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  background: "rgba(255,255,255,0.2)",
+                  border: "1px solid rgba(255,255,255,0.35)",
+                  color: "white",
+                  borderRadius: 999,
+                  padding: "3px 11px",
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  fontFamily: "Be Vietnam Pro, sans-serif",
+                }}
+              >
+                {loyaltyTheme.badge}
+                {effectiveLoyalty.discountPercent > 0
+                  ? ` · Giảm ${effectiveLoyalty.discountPercent}%`
+                  : ""}
+              </button>
+            )}
+            {!loading && wallet && (
+              <Link
+                to="/profile?tab=wallet"
+                title="Xem lịch sử giao dịch Ví BadmintonHub"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  background: "rgba(255,255,255,0.2)",
+                  border: "1px solid rgba(255,255,255,0.35)",
+                  color: "white",
+                  borderRadius: 999,
+                  padding: "3px 11px",
+                  fontSize: 11.5,
+                  fontWeight: 800,
+                  textDecoration: "none",
+                }}
+              >
+                <Wallet size={13} />
+                Ví: {(wallet.balance || 0).toLocaleString("vi-VN")}đ · Còn{" "}
+                {wallet.monthlyRefundRemaining}/{wallet.monthlyRefundLimit} lượt hoàn
+              </Link>
+            )}
+          </div>
 
-          {/* ── 3-tab switcher ── */}
           <div
             style={{
               display: "grid",
@@ -888,7 +1140,6 @@ export default function MyBookingsPage() {
         {/* ══════════ TAB: LỊCH ĐẶT ══════════ */}
         {activeTab === "bookings" && (
           <>
-            {/* Status filter */}
             <div
               style={{
                 background: "white",
@@ -1045,6 +1296,7 @@ export default function MyBookingsPage() {
                     b.status === "pending"
                       ? getHoldTimeLeft(b.expiresAt)
                       : null;
+                  const isHoldExpired = holdLeft === "Hết hạn";
                   const [sh, sm] = b.startTime.split(":").map(Number);
                   const [eh, em] = b.endTime.split(":").map(Number);
                   const dur = (eh * 60 + em - sh * 60 - sm) / 60;
@@ -1135,9 +1387,13 @@ export default function MyBookingsPage() {
                               style={{
                                 fontSize: 11,
                                 fontWeight: 800,
-                                color: "#b45309",
-                                background: "#fff7ed",
-                                border: "1px solid #fed7aa",
+                                color: isHoldExpired ? "#dc2626" : "#b45309",
+                                background: isHoldExpired
+                                  ? "#fef2f2"
+                                  : "#fff7ed",
+                                border: isHoldExpired
+                                  ? "1px solid #fecaca"
+                                  : "1px solid #fed7aa",
                                 borderRadius: 999,
                                 padding: "4px 8px",
                                 display: "inline-flex",
@@ -1145,7 +1401,10 @@ export default function MyBookingsPage() {
                                 gap: 4,
                               }}
                             >
-                              <Hourglass size={11} /> Giữ chỗ còn {holdLeft}
+                              <Hourglass size={11} />{" "}
+                              {isHoldExpired
+                                ? "Đã hết hạn giữ chỗ"
+                                : `Giữ chỗ còn ${holdLeft}`}
                             </span>
                           )}
                         </div>
@@ -1165,13 +1424,79 @@ export default function MyBookingsPage() {
                           </div>
                           <div
                             style={{
-                              fontSize: 22,
-                              fontWeight: 900,
-                              color: "var(--primary)",
+                              display: "flex",
+                              alignItems: "baseline",
+                              gap: 8,
+                              flexWrap: "wrap",
                             }}
                           >
-                            {b.totalPrice?.toLocaleString("vi-VN")}đ
+                            <div
+                              style={{
+                                fontSize: 22,
+                                fontWeight: 900,
+                                color: "var(--primary)",
+                              }}
+                            >
+                              {b.totalPrice?.toLocaleString("vi-VN")}đ
+                            </div>
+                            {b.discountAmount > 0 && (
+                              <span
+                                style={{
+                                  fontSize: 12,
+                                  color: "#94a3b8",
+                                  textDecoration: "line-through",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {(
+                                  b.originalPrice ||
+                                  b.totalPrice + b.discountAmount
+                                ).toLocaleString("vi-VN")}
+                                đ
+                              </span>
+                            )}
                           </div>
+                          {b.discountAmount > 0 && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#b45309",
+                                marginTop: 2,
+                              }}
+                            >
+                              Ưu đãi hạng {b.loyaltyTierApplied || "thành viên"}{" "}
+                              (-{b.discountPercent}% · -
+                              {b.discountAmount.toLocaleString("vi-VN")}đ)
+                            </div>
+                          )}
+                          {b.walletUsed > 0 && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#0b7f47",
+                                marginTop: 2,
+                              }}
+                            >
+                              Đã dùng Ví BadmintonHub: -{b.walletUsed.toLocaleString("vi-VN")}đ
+                              {b.status === "pending" &&
+                                ` · Còn thanh toán QR: ${Math.max(0, (b.totalPrice || 0) - b.walletUsed).toLocaleString("vi-VN")}đ`}
+                            </div>
+                          )}
+                          {b.status === "cancelled" && b.refundAmount > 0 && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                color: "#0284c7",
+                                marginTop: 2,
+                              }}
+                            >
+                              ✓ Đã hoàn {b.refundAmount.toLocaleString("vi-VN")}đ (
+                              {b.refundPercent}%) vào Ví BadmintonHub
+                            </div>
+                          )}
                           {b.priceBreakdown?.length > 0 && (
                             <button
                               onClick={() => toggleBreakdown(b._id)}
@@ -1220,7 +1545,60 @@ export default function MyBookingsPage() {
                               <FileText size={12} /> {b.note}
                             </div>
                           )}
-                          {/* Đánh giá (nếu đã chơi xong) */}
+
+                          {b.status === "confirmed" && (
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: 6,
+                                flexWrap: "wrap",
+                                justifyContent: "flex-end",
+                              }}
+                            >
+                              {b.checkedIn ? (
+                                <span
+                                  style={{
+                                    background: "#e8f8ef",
+                                    color: "#0b7f47",
+                                    border: "1px solid #86efac",
+                                    padding: "7px 14px",
+                                    borderRadius: 999,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                  }}
+                                >
+                                  <CheckCircle size={13} /> Đã Check-in
+                                  {b.checkedInAt
+                                    ? ` (${new Date(b.checkedInAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})`
+                                    : ""}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => setTicketModal(b)}
+                                  style={{
+                                    background: "#0b7f47",
+                                    color: "#fff",
+                                    border: "none",
+                                    padding: "8px 16px",
+                                    borderRadius: 999,
+                                    fontSize: 12,
+                                    fontWeight: 800,
+                                    cursor: "pointer",
+                                    fontFamily: "Be Vietnam Pro, sans-serif",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                  }}
+                                >
+                                  <QrCode size={14} /> Vé QR Check-in
+                                </button>
+                              )}
+                            </div>
+                          )}
+
                           {b.status === "confirmed" && b.date <= today && (
                             <button
                               onClick={() => {
@@ -1248,9 +1626,13 @@ export default function MyBookingsPage() {
                               Đánh giá ngay
                             </button>
                           )}
-                          {b.status !== "cancelled" && b.date > today && (
+
+                          {(b.status === "pending" ||
+                            (b.status === "confirmed" &&
+                              !b.checkedIn &&
+                              getHoursUntilStart(b.date, b.startTime) > 0)) && (
                             <button
-                              onClick={() => handleCancel(b._id)}
+                              onClick={() => handleCancel(b)}
                               style={{
                                 background: "#ffeaea",
                                 color: "#c62828",
@@ -1267,10 +1649,10 @@ export default function MyBookingsPage() {
                               Hủy lịch
                             </button>
                           )}
-                          {/* VNPay Payment cho booking pending */}
-                          {b.status === "pending" && (
+
+                          {b.status === "pending" && !isHoldExpired && (
                             <button
-                              onClick={() => handleVnpayPayment(b)}
+                              onClick={() => openVietQRPayment(b)}
                               style={{
                                 background: "#1a56db",
                                 color: "#fff",
@@ -1284,10 +1666,10 @@ export default function MyBookingsPage() {
                                 transition: "all 0.2s",
                                 display: "inline-flex",
                                 alignItems: "center",
-                                gap: 4,
+                                gap: 5,
                               }}
                             >
-                              <CreditCard size={13} /> Thanh toán online
+                              <QrCode size={14} /> Thanh toán VietQR
                             </button>
                           )}
                         </div>
@@ -1403,7 +1785,116 @@ export default function MyBookingsPage() {
         {/* ══════════ TAB: LỊCH SỬ ══════════ */}
         {activeTab === "history" && (
           <>
-            {/* Stats */}
+            {/* ── THẺ THÀNH VIÊN & TIẾN ĐỘ LÊN HẠNG ── */}
+            {!loading && (
+              <div
+                style={{
+                  background: loyaltyTheme.gradient,
+                  color: "white",
+                  borderRadius: 18,
+                  padding: "18px 20px",
+                  marginBottom: 16,
+                  boxShadow: "0 10px 24px rgba(15,23,42,0.14)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        background: "rgba(255,255,255,0.2)",
+                        border: "1px solid rgba(255,255,255,0.3)",
+                        padding: "4px 12px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <Award size={14} /> {loyaltyTheme.badge}
+                    </div>
+                    <div style={{ fontSize: 13, opacity: 0.92, fontWeight: 600 }}>
+                      {loyaltyTheme.benefit}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 11, opacity: 0.8, fontWeight: 600 }}>
+                      Chi tiêu tích lũy ({effectiveLoyalty.bookingCount} đơn đã
+                      xác nhận)
+                    </div>
+                    <div
+                      style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}
+                    >
+                      {effectiveLoyalty.totalSpent.toLocaleString("vi-VN")}đ
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 14 }}>
+                  <div
+                    style={{
+                      height: 8,
+                      borderRadius: 999,
+                      background: "rgba(255,255,255,0.22)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${loyaltyProgress}%`,
+                        height: "100%",
+                        borderRadius: 999,
+                        background: loyaltyTheme.barColor,
+                        transition: "width 0.5s ease",
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginTop: 6,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      opacity: 0.92,
+                    }}
+                  >
+                    {effectiveLoyalty.nextTier ? (
+                      <span>
+                        Chi thêm{" "}
+                        <strong>
+                          {effectiveLoyalty.remainingToNext.toLocaleString(
+                            "vi-VN",
+                          )}
+                          đ
+                        </strong>{" "}
+                        để lên hạng <strong>{effectiveLoyalty.nextTier}</strong>{" "}
+                        (giảm{" "}
+                        {effectiveLoyalty.nextTier === "Bạc" ? "5%" : "10%"}{" "}
+                        tiền sân)
+                      </span>
+                    ) : (
+                      <span>
+                        🎉 Bạn đã đạt hạng cao nhất — Giảm 10% mọi lượt đặt sân!
+                      </span>
+                    )}
+                    <span>{loyaltyProgress}%</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div
               style={{
                 display: "grid",
@@ -1496,7 +1987,6 @@ export default function MyBookingsPage() {
               ))}
             </div>
 
-            {/* History list */}
             <div
               style={{
                 background: "white",
@@ -1730,7 +2220,6 @@ export default function MyBookingsPage() {
         {/* ══════════ TAB: ĐÁNH GIÁ ══════════ */}
         {activeTab === "reviews" && (
           <>
-            {/* Success banner */}
             {submitSuccess && (
               <div
                 style={{
@@ -1759,7 +2248,6 @@ export default function MyBookingsPage() {
               </div>
             )}
 
-            {/* ── Nếu đã chọn 1 booking để đánh giá ── */}
             {selectedBooking ? (
               <InlineReviewForm
                 booking={selectedBooking}
@@ -1768,7 +2256,6 @@ export default function MyBookingsPage() {
               />
             ) : (
               <>
-                {/* Chờ đánh giá */}
                 {reviewLoading ? (
                   <div
                     style={{
@@ -1956,7 +2443,6 @@ export default function MyBookingsPage() {
                   </div>
                 )}
 
-                {/* Đánh giá đã gửi */}
                 {reviewLoading ? (
                   <div
                     style={{
@@ -1975,7 +2461,6 @@ export default function MyBookingsPage() {
                   </div>
                 ) : myReviews.length > 0 ? (
                   <>
-                    {/* Rating summary */}
                     <div
                       style={{
                         background: "white",
@@ -2153,6 +2638,222 @@ export default function MyBookingsPage() {
           </>
         )}
       </div>
+
+      {/* ── MODAL THANH TOÁN VIETQR ĐỘNG + ĐẾM NGƯỢC HẾT HẠN ── */}
+      {qrPayModal && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          onClick={() => setQrPayModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-md p-5 shadow-2xl max-h-[92vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="font-extrabold text-lg text-gray-900">
+                  Thanh toán VietQR
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {qrPayModal.booking.court?.name} · {qrPayModal.booking.date} (
+                  {qrPayModal.booking.startTime}–{qrPayModal.booking.endTime})
+                </p>
+              </div>
+              <button
+                onClick={() => setQrPayModal(null)}
+                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {qrPayModal.loading ? (
+              <div className="py-12 text-center text-sm text-gray-500">
+                Đang tạo mã VietQR động...
+              </div>
+            ) : (
+              qrPayModal.paymentInfo && (
+                <div className="mt-4 space-y-4">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col items-center">
+                    {qrRemainingMs > 0 ? (
+                      <>
+                        <img
+                          src={qrPayModal.paymentInfo.qrImageUrl}
+                          alt="Mã VietQR thanh toán"
+                          className="w-64 max-w-full rounded-lg shadow-sm bg-white"
+                        />
+                        <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                          <RefreshCw size={12} className="animate-spin" />
+                          Đang chờ chuyển khoản · Hết hạn sau{" "}
+                          <span className="text-red-600 font-extrabold">
+                            {qrCountdownText}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="py-8 px-4 text-center">
+                        <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-2">
+                          <AlertTriangle size={22} />
+                        </div>
+                        <p className="text-red-600 font-extrabold text-sm">
+                          Mã VietQR đã hết hạn!
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Lịch giữ chỗ sẽ tự động hủy. Vui lòng đặt lại lịch
+                          mới.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {qrRemainingMs > 0 && (
+                    <div className="bg-gray-50 rounded-xl p-3.5 space-y-2 text-sm border border-gray-200">
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Ngân hàng</span>
+                        <span className="font-bold text-gray-900">
+                          {qrPayModal.paymentInfo.bankName}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-gray-500">Số tài khoản</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText(
+                              qrPayModal.paymentInfo.accountNumber,
+                              "acc",
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 font-bold text-gray-900 hover:text-emerald-700"
+                        >
+                          {qrPayModal.paymentInfo.accountNumber}
+                          {copiedField === "acc" ? (
+                            <Check size={14} className="text-emerald-600" />
+                          ) : (
+                            <Copy size={13} className="text-gray-400" />
+                          )}
+                        </button>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Chủ tài khoản</span>
+                        <span className="font-bold text-gray-900">
+                          {qrPayModal.paymentInfo.accountName}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Số tiền</span>
+                        <span className="font-extrabold text-emerald-700 text-base">
+                          {qrPayModal.paymentInfo.amount?.toLocaleString(
+                            "vi-VN",
+                          )}
+                          đ
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center pt-1.5 border-t border-gray-200">
+                        <span className="text-gray-500">Nội dung CK</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyText(qrPayModal.paymentInfo.description, "note")
+                          }
+                          className="inline-flex items-center gap-1.5 font-extrabold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-md"
+                        >
+                          {qrPayModal.paymentInfo.description}
+                          {copiedField === "note" ? (
+                            <Check size={14} className="text-emerald-600" />
+                          ) : (
+                            <Copy size={13} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL VÉ QR CHECK-IN TẠI QUẦY ── */}
+      {ticketModal &&
+        (() => {
+          const ticketCode =
+            ticketModal.checkInCode ||
+            `BHUB-${String(ticketModal._id).slice(-6).toUpperCase()}`;
+          const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(ticketCode)}`;
+          return (
+            <div
+              className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+              onClick={() => setTicketModal(null)}
+            >
+              <div
+                className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                  <h3 className="font-extrabold text-base text-gray-900">
+                    Vé QR Check-in tại sân
+                  </h3>
+                  <button
+                    onClick={() => setTicketModal(null)}
+                    className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <div className="mt-4 flex flex-col items-center">
+                  <div className="p-3 bg-white border-2 border-emerald-100 rounded-2xl shadow-sm">
+                    <img
+                      src={qrSrc}
+                      alt={`QR Check-in ${ticketCode}`}
+                      className="w-52 h-52"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => copyText(ticketCode, "ticket")}
+                    className="mt-3 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-base tracking-wider"
+                  >
+                    {ticketCode}
+                    {copiedField === "ticket" ? (
+                      <Check size={15} className="text-emerald-600" />
+                    ) : (
+                      <Copy size={14} />
+                    )}
+                  </button>
+                  <p className="text-xs text-gray-500 mt-1.5 text-center">
+                    Đưa mã QR này cho lễ tân quét khi đến nhận sân
+                  </p>
+
+                  <div className="w-full mt-4 bg-gray-50 rounded-xl p-3 text-xs space-y-1.5 border border-gray-200">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Sân</span>
+                      <span className="font-bold text-gray-900">
+                        {ticketModal.court?.name || "Sân cầu lông"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Ngày &amp; giờ</span>
+                      <span className="font-bold text-gray-900">
+                        {ticketModal.date} · {ticketModal.startTime}–
+                        {ticketModal.endTime}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Tổng tiền</span>
+                      <span className="font-bold text-emerald-700">
+                        {ticketModal.totalPrice?.toLocaleString("vi-VN")}đ
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
     </div>
   );
 }

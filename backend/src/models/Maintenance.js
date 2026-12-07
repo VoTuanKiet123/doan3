@@ -267,17 +267,46 @@ const maintenanceSchema = new mongoose.Schema(
 // Điều kiện !ticketCode covers cả document mới lẫn phiếu cũ chạy qua migrateMaintenanceV2
 maintenanceSchema.pre("save", async function () {
   if (!this.ticketCode) {
-    const counter = await Counter.findOneAndUpdate(
-      { key: "maintenance" },
-      { $inc: { seq: 1 } },
-      { upsert: true, new: true },
-    );
     const d = new Date();
     const ymd =
       String(d.getFullYear()).slice(2) +
       String(d.getMonth() + 1).padStart(2, "0") +
       String(d.getDate()).padStart(2, "0");
-    this.ticketCode = `BT-${ymd}-${String(counter.seq).padStart(3, "0")}`;
+    const prefix = `BT-${ymd}-`;
+
+    // Đồng bộ Counter với mã lớn nhất hiện có trong ngày (tránh E11000 khi DB có sẵn phiếu mẫu)
+    const latest = await this.constructor
+      .findOne({ ticketCode: new RegExp(`^${prefix}\\d+$`) })
+      .sort({ ticketCode: -1 })
+      .select("ticketCode")
+      .lean();
+    const maxExisting = latest
+      ? parseInt(latest.ticketCode.slice(prefix.length), 10) || 0
+      : 0;
+
+    if (maxExisting > 0) {
+      await Counter.findOneAndUpdate(
+        { key: "maintenance" },
+        { $max: { seq: maxExisting } },
+        { upsert: true },
+      );
+    }
+
+    let counter = await Counter.findOneAndUpdate(
+      { key: "maintenance" },
+      { $inc: { seq: 1 } },
+      { upsert: true, new: true },
+    );
+    let candidate = `${prefix}${String(counter.seq).padStart(3, "0")}`;
+    while (await this.constructor.exists({ ticketCode: candidate })) {
+      counter = await Counter.findOneAndUpdate(
+        { key: "maintenance" },
+        { $inc: { seq: 1 } },
+        { upsert: true, new: true },
+      );
+      candidate = `${prefix}${String(counter.seq).padStart(3, "0")}`;
+    }
+    this.ticketCode = candidate;
   }
 });
 

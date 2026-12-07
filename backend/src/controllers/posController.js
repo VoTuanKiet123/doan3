@@ -56,72 +56,54 @@ const validateTimeSlot = (startTime, endTime) => {
 //  CASE 1: TRA CỨU BOOKING
 // ============================================================
 
-// @desc    Tra cứu booking theo SĐT/tên/mã (POS)
+// @desc    Tra cứu booking theo SĐT/tên/mã check-in (POS); nếu q rỗng trả toàn bộ booking trong ngày
 // @route   GET /api/pos/bookings/search
 const searchBookings = async (req, res) => {
   try {
     const { q, date } = req.query;
-    if (!q || q.trim().length < 2) {
-      return res.status(400).json({
-        success: false,
-        message: "Vui lòng nhập ít nhất 2 ký tự để tìm kiếm",
-      });
-    }
-
-    const searchRegex = new RegExp(q.trim(), "i");
+    const keyword = String(q || "").trim();
     const searchDate = date || todayStr();
 
-    // Tìm theo SĐT, tên khách, hoặc _id (mã booking)
-    let objectIdQuery = null;
-    if (mongoose.Types.ObjectId.isValid(q)) {
-      objectIdQuery = { _id: q };
-    }
-
-    const orConditions = [
-      { customerPhone: searchRegex },
-      { "user.name": searchRegex },
-    ];
-    if (objectIdQuery) {
-      orConditions.push(objectIdQuery);
-    }
-
-    // Populate user để tìm theo tên
-    const bookings = await Booking.find({
-      $or: [
-        { customerPhone: searchRegex },
-        { _id: objectIdQuery || undefined },
-      ].filter(Boolean),
-      ...(date ? { date: searchDate } : {}),
+    // Lấy toàn bộ booking chưa hủy của ngày đang chọn, sắp xếp theo giờ bắt đầu tăng dần
+    const dayBookings = await Booking.find({
+      date: searchDate,
       status: { $nin: ["cancelled"] },
     })
       .populate("user", "name email phone")
       .populate("court", "name type")
       .populate("createdBy", "name")
-      .sort({ startTime: 1 })
-      .limit(20);
+      .sort({ startTime: 1 });
 
-    // Tìm thêm theo tên user (cần populate trước)
-    if (bookings.length === 0) {
-      const byName = await Booking.find({
-        ...(date ? { date: searchDate } : {}),
-        status: { $nin: ["cancelled"] },
-      })
-        .populate("user", "name email phone")
-        .populate("court", "name type")
-        .populate("createdBy", "name")
-        .sort({ startTime: 1 });
-
-      const filtered = byName.filter(
-        (b) => b.user && b.user.name && searchRegex.test(b.user.name),
-      );
+    // Nếu không nhập từ khóa → trả toàn bộ booking của ngày đang chọn
+    if (!keyword) {
       return res.json({
         success: true,
-        count: filtered.length,
-        bookings: filtered.slice(0, 20),
+        count: dayBookings.length,
+        bookings: dayBookings,
       });
     }
 
-    res.json({ success: true, count: bookings.length, bookings });
+    // Lọc theo tên khách, số điện thoại, checkInCode hoặc mã booking
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const searchRegex = new RegExp(escaped, "i");
+
+    const filtered = dayBookings.filter((b) => {
+      const candidates = [
+        b.checkInCode,
+        b._id ? b._id.toString() : "",
+        b.customerPhone,
+        b.user?.phone,
+        b.user?.name,
+        b.court?.name,
+      ];
+      return candidates.some((val) => val && searchRegex.test(String(val)));
+    });
+
+    res.json({
+      success: true,
+      count: filtered.length,
+      bookings: filtered,
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -444,6 +426,7 @@ const addServiceToBooking = async (req, res) => {
         quantity,
         unitPrice: product.price,
         depositPerItem: product.isRentable ? product.depositAmount : 0,
+        isRentable: Boolean(product.isRentable),
         subtotal: itemSubtotal,
         rentalStatus: product.isRentable ? "in_use" : null,
       });
@@ -1234,6 +1217,7 @@ const createPosServiceOrder = async (req, res) => {
         quantity,
         unitPrice: product.price,
         depositPerItem: product.isRentable ? product.depositAmount : 0,
+        isRentable: Boolean(product.isRentable),
         subtotal: itemSubtotal,
         rentalStatus: product.isRentable ? "in_use" : null,
       });
@@ -1457,7 +1441,7 @@ const openShift = async (req, res) => {
       staff: req.user._id,
       staffName: req.user.name,
       shiftDate: todayStr(),
-      openedAt: getVietnamTime(),
+      openedAt: new Date(),
       floatAmount, // Từ Admin Settings, không cho nhân viên tự nhập
       status: "open",
       // Nếu có xác nhận bàn giao từ ca trước
@@ -1601,7 +1585,7 @@ const closeShift = async (req, res) => {
       }
     }
 
-    // Tính toán từ transactions
+    // Tính toán từ transactions thuộc đúng nhân viên và phát sinh sau khi mở ca
     const transactions = await Transaction.find({
       staff: shift.staff,
       createdAt: { $gte: shift.openedAt },
@@ -1612,8 +1596,12 @@ const closeShift = async (req, res) => {
     let cashRefundOut = shift.cashRefundOut || 0;
     let transferIn = shift.totalTransferIn || 0;
 
-    // Nếu shift chưa có cashRevenue (legacy), tính lại từ transactions
-    if (!shift.cashRevenue && !shift.cashRefundOut) {
+    // Fallback chỉ áp dụng cho legacy shift (trước khi có trường cashRevenue/totalTransferIn trên ShiftReport)
+    if (
+      shift.cashRevenue === undefined &&
+      shift.cashRefundOut === undefined &&
+      shift.totalTransferIn === undefined
+    ) {
       cashRevenue = 0;
       cashRefundOut = 0;
       transferIn = 0;

@@ -115,6 +115,14 @@ export default function LoginPage() {
                   {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              <div className="text-right mt-1.5">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  Quên mật khẩu?
+                </Link>
+              </div>
             </div>
 
             <button

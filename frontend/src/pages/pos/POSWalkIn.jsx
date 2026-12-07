@@ -25,20 +25,20 @@ export default function POSWalkIn() {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchCourts();
-  }, []);
-
   const fetchCourts = async () => {
     try {
       const res = await api.get("/pos/courts-status");
       setCourts(res.data.courts);
-    } catch (err) {
+    } catch {
       toast.error("Không thể tải danh sách sân");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchCourts();
+  }, []);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));

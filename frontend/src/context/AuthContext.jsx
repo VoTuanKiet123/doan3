@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState } from "react";
 import api from "../services/api";
 
 const AuthContext = createContext(null);
@@ -28,10 +28,56 @@ export const AuthProvider = ({ children }) => {
     return user;
   };
 
+  const updateUser = (patch) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      localStorage.setItem("user", JSON.stringify(next));
+      return next;
+    });
+  };
+
   const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    try {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      localStorage.removeItem("currentShift");
+      sessionStorage.clear();
+
+      // Xóa mọi cookie phía client (nếu có)
+      if (typeof document !== "undefined" && document.cookie) {
+        document.cookie.split(";").forEach((c) => {
+          const name = c.split("=")[0].trim();
+          if (name) {
+            document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
+          }
+        });
+      }
+
+      if (api?.defaults?.headers?.common?.Authorization) {
+        delete api.defaults.headers.common.Authorization;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     setUser(null);
+
+    if (typeof window !== "undefined") {
+      if ("scrollRestoration" in window.history) {
+        window.history.scrollRestoration = "manual";
+      }
+      window.scrollTo(0, 0);
+      if (
+        window.location.pathname === "/" &&
+        !window.location.search &&
+        !window.location.hash
+      ) {
+        window.location.reload();
+      } else {
+        window.location.href = "/";
+      }
+    }
   };
 
   const isAdmin = user?.role === "admin";
@@ -45,6 +91,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         register,
+        updateUser,
         logout,
         isAdmin,
         isPosStaff,
