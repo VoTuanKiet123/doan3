@@ -86,6 +86,7 @@ const COURT_TIERS = {
 
 export default function CourtsPage() {
   const [courts, setCourts] = useState([]);
+  const [failedImgs, setFailedImgs] = useState({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("all"); // all, A, B, C
@@ -591,11 +592,21 @@ export default function CourtsPage() {
                 const cType = getCourtType(court);
                 const tierInfo = COURT_TIERS[cType] || COURT_TIERS.A;
                 const courtServices = getCourtServices(court);
+                const rawImg =
+                  Array.isArray(court.images) && court.images.length > 0
+                    ? court.images[0]
+                    : "";
+                const imgSrc = rawImg
+                  ? /^(https?:|data:|\/)/i.test(rawImg)
+                    ? rawImg
+                    : `/${rawImg}`
+                  : "";
+                const showImg = Boolean(imgSrc) && !failedImgs[court._id];
 
                 return (
                   <div
                     key={court._id}
-                    className="court-card-h"
+                    className="court-card-h !flex-col sm:!flex-row"
                     style={{
                       animation: `fadeInUp 0.4s ease ${idx * 0.04}s both`,
                       borderLeft: `5px solid ${tierInfo.cardBorder}`,
@@ -603,43 +614,55 @@ export default function CourtsPage() {
                   >
                     {/* Thumbnail */}
                     <div
-                      className="court-card-h__thumb"
+                      className="relative flex items-center justify-center shrink-0 overflow-hidden w-full aspect-[16/10] sm:aspect-auto sm:w-64 md:w-72"
                       style={{
-                        width: 140,
-                        minWidth: 140,
                         background: tierInfo.headerBg,
                       }}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          color: "white",
-                          textAlign: "center",
-                        }}
-                      >
-                        {tierInfo.icon}
-                        <span
+                      {showImg ? (
+                        <img
+                          src={imgSrc}
+                          alt={court.name}
+                          className="w-full h-full object-cover object-center block"
+                          onError={() =>
+                            setFailedImgs((prev) => ({
+                              ...prev,
+                              [court._id]: true,
+                            }))
+                          }
+                        />
+                      ) : (
+                        <div
                           style={{
-                            fontSize: 16,
-                            fontWeight: 900,
-                            marginTop: 4,
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            color: "white",
+                            textAlign: "center",
                           }}
                         >
-                          {tierInfo.name}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            opacity: 0.85,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {tierInfo.priceFormatted}/h
-                        </span>
-                      </div>
+                          {tierInfo.icon}
+                          <span
+                            style={{
+                              fontSize: 16,
+                              fontWeight: 900,
+                              marginTop: 4,
+                            }}
+                          >
+                            {tierInfo.name}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              opacity: 0.85,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {tierInfo.priceFormatted}/h
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Body */}

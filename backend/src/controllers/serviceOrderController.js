@@ -94,6 +94,7 @@ const buildOrderItems = async (itemsInput) => {
       quantity: input.quantity,
       unitPrice: product.price,
       depositPerItem: product.isRentable ? product.depositAmount : 0,
+      isRentable: Boolean(product.isRentable),
       subtotal: product.price * input.quantity,
     });
   }
@@ -295,7 +296,12 @@ const payOrder = async (req, res) => {
     order.paidAt = new Date();
 
     for (const item of order.items) {
-      if (item.depositPerItem > 0 && !item.rentalStatus) {
+      if (
+        (item.isRentable ||
+          item.depositPerItem > 0 ||
+          item.productCategory === "rental") &&
+        !item.rentalStatus
+      ) {
         item.rentalStatus = "in_use";
       }
     }
@@ -497,19 +503,67 @@ const returnRentalItem = async (req, res) => {
  */
 const getAllOrders = async (req, res) => {
   try {
-    const filter = {};
-    if (req.query.status) filter.status = req.query.status;
-    if (req.query.orderType) filter.orderType = req.query.orderType;
-    if (req.query.booking) filter.booking = req.query.booking;
-    if (req.query.search) {
-      filter.$or = [
-        { orderNumber: { $regex: req.query.search, $options: "i" } },
-        { createdByName: { $regex: req.query.search, $options: "i" } },
-      ];
+    const andConditions = [];
+    if (req.query.status) andConditions.push({ status: req.query.status });
+    if (req.query.orderType)
+      andConditions.push({ orderType: req.query.orderType });
+    if (req.query.booking) andConditions.push({ booking: req.query.booking });
+
+    if (req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)) {
+      const dateStr = req.query.date;
+      const startOfDay = new Date(`${dateStr}T00:00:00.000+07:00`);
+      const endOfDay = new Date(`${dateStr}T23:59:59.999+07:00`);
+      if (
+        !Number.isNaN(startOfDay.getTime()) &&
+        !Number.isNaN(endOfDay.getTime())
+      ) {
+        const bookingIdsForDate = await Booking.find({ date: dateStr }).distinct(
+          "_id",
+        );
+        const dateOr = [{ createdAt: { $gte: startOfDay, $lte: endOfDay } }];
+        if (bookingIdsForDate.length > 0) {
+          dateOr.push({ booking: { $in: bookingIdsForDate } });
+        }
+        andConditions.push(dateOr.length > 1 ? { $or: dateOr } : dateOr[0]);
+      }
     }
 
+    if (req.query.rentalsOnly === "true") {
+      const rentableProductIds = await Product.find({
+        $or: [{ isRentable: true }, { category: "rental" }],
+      }).distinct("_id");
+
+      const rentalOr = [
+        { totalDeposit: { $gt: 0 } },
+        { "items.isRentable": true },
+        { "items.depositPerItem": { $gt: 0 } },
+        { "items.productCategory": "rental" },
+        { "items.rentalStatus": { $ne: null } },
+      ];
+      if (rentableProductIds.length > 0) {
+        rentalOr.push({ "items.product": { $in: rentableProductIds } });
+      }
+      andConditions.push({ $or: rentalOr });
+    }
+
+    if (req.query.search) {
+      andConditions.push({
+        $or: [
+          { orderNumber: { $regex: req.query.search, $options: "i" } },
+          { createdByName: { $regex: req.query.search, $options: "i" } },
+        ],
+      });
+    }
+
+    const filter =
+      andConditions.length === 0
+        ? {}
+        : andConditions.length === 1
+          ? andConditions[0]
+          : { $and: andConditions };
+
     const orders = await ServiceOrder.find(filter)
-      .populate("items.product", "name category price unit")
+      .populate("items.product", "name category price unit isRentable depositAmount")
       .populate({
         path: "booking",
         select: "date startTime endTime status checkInCode court",

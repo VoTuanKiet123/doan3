@@ -223,8 +223,8 @@ export default function AdminBookings() {
 
   const todayStr = getTodayVN();
 
-  const filtered = bookings.filter((b) => {
-    if (filter !== "all" && b.status !== filter) return false;
+  // Tầng 1: Lọc theo ngày & từ khóa tìm kiếm (dùng để đếm số trên thanh tab)
+  const baseFiltered = bookings.filter((b) => {
     if (dateFilter && b.date !== dateFilter) return false;
 
     const q = search.trim().toLowerCase();
@@ -244,6 +244,19 @@ export default function AdminBookings() {
     }
     return true;
   });
+
+  const tabCounts = {
+    all: baseFiltered.length,
+    pending: baseFiltered.filter((b) => b.status === "pending").length,
+    confirmed: baseFiltered.filter((b) => b.status === "confirmed").length,
+    cancelled: baseFiltered.filter((b) => b.status === "cancelled").length,
+  };
+
+  // Tầng 2: Lọc tiếp theo tab trạng thái đang chọn để hiển thị bảng
+  const filtered =
+    filter === "all"
+      ? baseFiltered
+      : baseFiltered.filter((b) => b.status === filter);
 
   const resultPendingOrders = checkInResult?.pendingServiceOrders || [];
   const resultPendingTotal = resultPendingOrders.reduce(
@@ -361,9 +374,7 @@ export default function AdminBookings() {
           >
             {tab.label}
             <span className="admin-filter-tab-count">
-              {tab.key === "all"
-                ? bookings.length
-                : bookings.filter((b) => b.status === tab.key).length}
+              {tabCounts[tab.key]}
             </span>
           </button>
         ))}

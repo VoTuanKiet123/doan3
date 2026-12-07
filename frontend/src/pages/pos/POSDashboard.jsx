@@ -89,8 +89,11 @@ export default function POSDashboard() {
       );
 
       if (shiftRes.data.shift) {
-        stats.revenue =
-          shiftRes.data.shift.totalCashIn + shiftRes.data.shift.totalTransferIn;
+        const shift = shiftRes.data.shift;
+        const cashRev = Number(shift.cashRevenue ?? shift.totalCashIn) || 0;
+        const transferRev =
+          Number(shift.transferIn ?? shift.totalTransferIn) || 0;
+        stats.revenue = cashRev + transferRev;
       }
       setTodayStats(stats);
     } catch (err) {
@@ -158,7 +161,7 @@ export default function POSDashboard() {
     {
       icon: <TrendingUp size={22} color="#7c3aed" />,
       iconBg: "linear-gradient(135deg, #ede9fe, #ddd6fe)",
-      value: todayStats.revenue.toLocaleString() + "đ",
+      value: (Number(todayStats.revenue) || 0).toLocaleString("vi-VN") + "đ",
       label: "Doanh thu ca",
       sub: currentShift ? "Ca đang mở" : "Chưa mở ca",
     },

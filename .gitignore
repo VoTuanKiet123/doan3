@@ -25,3 +25,4 @@ backend/uploads/*
 .DS_Store
 Thumbs.db
 .vscode/
+word_bao_cao/

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState, useRef } from 'react';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import {
   Activity,
   Flame,
@@ -63,7 +64,9 @@ const FEATURES = [
 ];
 
 export default function HomePage() {
+  const { user } = useAuth();
   const [courts, setCourts] = useState([]);
+  const [failedImgs, setFailedImgs] = useState({});
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -108,7 +111,17 @@ export default function HomePage() {
     }, 4000);
   };
 
-  const current = BANNER_SLIDES[slide];
+  const rawSlide = BANNER_SLIDES[slide];
+  const current =
+    rawSlide.id === 3 && user
+      ? {
+          ...rawSlide,
+          title: 'Ưu đãi dành riêng cho hội viên',
+          desc: 'Tích điểm đổi ưu đãi, thanh toán nhanh bằng Ví BadmintonHub và quản lý lịch tập tiện lợi.',
+          cta: 'Xem Ví & Ưu đãi',
+          ctaLink: '/profile?tab=wallet',
+        }
+      : rawSlide;
 
   return (
     <div className="animate-fadeIn has-bottom-nav">
@@ -195,12 +208,31 @@ export default function HomePage() {
             {courts.map((court) => {
               const isAvail = court.status === 'active';
               const cType = court.type || (court.pricePerHour >= 70000 ? 'A' : (court.pricePerHour >= 50000 ? 'B' : 'C'));
+              const rawImg = Array.isArray(court.images) && court.images.length > 0 ? court.images[0] : '';
+              const imgSrc = rawImg
+                ? /^(https?:|data:|\/)/i.test(rawImg)
+                  ? rawImg
+                  : `/${rawImg}`
+                : '';
+              const showImg = Boolean(imgSrc) && !failedImgs[court._id];
               return (
                 <div key={court._id} className="court-card-h">
                   {/* Thumbnail */}
-                  <div className="court-card-h__thumb">
-                    <CourtDiagram small />
-                    <span className="home-court-letter">{cType}</span>
+                  <div className="court-card-h__thumb" style={showImg ? { padding: 0, overflow: 'hidden' } : undefined}>
+                    {showImg ? (
+                      <img
+                        src={imgSrc}
+                        alt={court.name}
+                        className="w-full h-full object-cover"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        onError={() => setFailedImgs((prev) => ({ ...prev, [court._id]: true }))}
+                      />
+                    ) : (
+                      <>
+                        <CourtDiagram small />
+                        <span className="home-court-letter">{cType}</span>
+                      </>
+                    )}
                   </div>
 
                   {/* Body */}
@@ -209,7 +241,15 @@ export default function HomePage() {
                       <div style={{ minWidth: 0 }}>
                         <div className="home-court-name-row">
                           <h3 className="home-court-name">{court.name}</h3>
-                          <span className={`badge ${cType === 'A' ? 'badge-hot' : cType === 'B' ? 'badge-active' : 'badge-inactive'}`}>
+                          <span
+                            className={`badge ${
+                              cType === 'A'
+                                ? '!bg-amber-100 !text-amber-800'
+                                : cType === 'B'
+                                  ? '!bg-emerald-100 !text-emerald-700'
+                                  : '!bg-blue-100 !text-blue-700'
+                            }`}
+                          >
                             Sân {cType} ({cType === 'A' ? 'VIP 70k' : cType === 'B' ? 'Tiêu chuẩn 50k' : 'Tiết kiệm 30k'})
                           </span>
                         </div>
@@ -357,24 +397,26 @@ export default function HomePage() {
       </section>
 
       {/* ── CTA BANNER ── */}
-      <section className="home-container home-section">
-        <div className="home-cta">
-          <div>
-            <h2 className="home-cta-title">Đăng ký tài khoản miễn phí</h2>
-            <p className="home-cta-desc">
-              Tham gia ngay để đặt sân ưu tiên, nhận thông báo sân trống và quản lý lịch tập cực kỳ tiện lợi.
-            </p>
+      {!user && (
+        <section className="home-container home-section">
+          <div className="home-cta">
+            <div>
+              <h2 className="home-cta-title">Đăng ký tài khoản miễn phí</h2>
+              <p className="home-cta-desc">
+                Tham gia ngay để đặt sân ưu tiên, nhận thông báo sân trống và quản lý lịch tập cực kỳ tiện lợi.
+              </p>
+            </div>
+            <div className="home-hero-actions">
+              <Link to="/register" className="btn btn-white home-btn-lg">
+                Đăng ký ngay <Sparkles size={15} />
+              </Link>
+              <Link to="/courts" className="btn home-btn-ghost home-btn-lg">
+                Xem sân ngay
+              </Link>
+            </div>
           </div>
-          <div className="home-hero-actions">
-            <Link to="/register" className="btn btn-white home-btn-lg">
-              Đăng ký ngay <Sparkles size={15} />
-            </Link>
-            <Link to="/courts" className="btn home-btn-ghost home-btn-lg">
-              Xem sân ngay
-            </Link>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

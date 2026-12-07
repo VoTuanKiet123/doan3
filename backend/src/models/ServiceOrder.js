@@ -29,6 +29,10 @@ const orderItemSchema = new mongoose.Schema(
       type: Number,
       default: 0, // Tiền cọc / món (nếu là rental)
     },
+    isRentable: {
+      type: Boolean,
+      default: false, // Snapshot trạng thái sản phẩm cho thuê
+    },
     subtotal: {
       type: Number,
       required: true, // quantity * unitPrice

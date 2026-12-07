@@ -192,15 +192,15 @@ export default function EventsPage() {
                 className="flex flex-col h-full bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden hover:shadow-md hover:border-emerald-400 transition"
               >
                 {ev.posterUrl ? (
-                  <div className="h-48 w-full bg-gray-100 overflow-hidden shrink-0">
+                  <div className="aspect-video w-full bg-slate-950 overflow-hidden shrink-0">
                     <img
                       src={ev.posterUrl}
                       alt={ev.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain block"
                     />
                   </div>
                 ) : (
-                  <div className="h-48 w-full bg-gradient-to-br from-emerald-50 via-green-50 to-amber-50 flex flex-col items-center justify-center gap-2 border-b border-gray-100 shrink-0">
+                  <div className="aspect-video w-full bg-gradient-to-br from-emerald-50 via-green-50 to-amber-50 flex flex-col items-center justify-center gap-2 border-b border-gray-100 shrink-0">
                     <Trophy size={40} className="text-emerald-600/40" />
                     <span className="text-xs font-medium text-emerald-800/50">
                       BadmintonHub Tournament

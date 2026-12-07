@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "./context/AuthContext";
 import {
+  GuestRoute,
   PrivateRoute,
   AdminRoute,
   StaffRoute,
@@ -68,9 +69,23 @@ export default function App() {
                 <main className="flex-1">
                   <Routes>
                     <Route path="/" element={<HomePage />} />
-                    <Route path="/login" element={<LoginPage />} />
+                    <Route
+                      path="/login"
+                      element={
+                        <GuestRoute>
+                          <LoginPage />
+                        </GuestRoute>
+                      }
+                    />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                    <Route path="/register" element={<RegisterPage />} />
+                    <Route
+                      path="/register"
+                      element={
+                        <GuestRoute>
+                          <RegisterPage />
+                        </GuestRoute>
+                      }
+                    />
                     <Route path="/courts" element={<CourtsPage />} />
                     <Route path="/schedule" element={<ScheduleMatrixPage />} />
 

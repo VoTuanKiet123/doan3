@@ -28,71 +28,7 @@ const SERVICES_C = [
 // @route   GET /api/courts
 const getCourts = async (req, res) => {
   try {
-    let courts = await Court.find().sort({ createdAt: 1 });
-
-    // Auto-normalize courts to ensure A1/A2 are Sân A (70k), B1/B2 are Sân B (50k), C1/C2 are Sân C (30k)
-    for (let c of courts) {
-      const nameUpper = c.name.toUpperCase();
-      let targetType = c.type;
-      let targetPrice = c.pricePerHour;
-      let targetServices = c.services;
-
-      if (
-        nameUpper.includes("A1") ||
-        nameUpper.includes("A2") ||
-        nameUpper.includes("SÂN A") ||
-        nameUpper.includes("SAN A")
-      ) {
-        targetType = "A";
-        targetPrice = 70000;
-        targetServices = SERVICES_A;
-      } else if (
-        nameUpper.includes("B1") ||
-        nameUpper.includes("B2") ||
-        nameUpper.includes("SÂN B") ||
-        nameUpper.includes("SAN B")
-      ) {
-        targetType = "B";
-        targetPrice = 50000;
-        targetServices = SERVICES_B;
-      } else if (
-        nameUpper.includes("C1") ||
-        nameUpper.includes("C2") ||
-        nameUpper.includes("SÂN C") ||
-        nameUpper.includes("SAN C")
-      ) {
-        targetType = "C";
-        targetPrice = 30000;
-        targetServices = SERVICES_C;
-      }
-
-      let cleanName = c.name.replace(/\(Bảo trì\)/gi, "").trim();
-
-      // KHÔNG tự động reset trạng thái bảo trì - trạng thái sân do maintenance controller quản lý
-      let needsSave = false;
-
-      if (c.type !== targetType) {
-        c.type = targetType;
-        needsSave = true;
-      }
-      if (c.pricePerHour !== targetPrice) {
-        c.pricePerHour = targetPrice;
-        needsSave = true;
-      }
-      if (!c.services || c.services.length === 0) {
-        c.services = targetServices;
-        needsSave = true;
-      }
-      if (c.name !== cleanName) {
-        c.name = cleanName;
-        needsSave = true;
-      }
-
-      if (needsSave) {
-        await c.save();
-      }
-    }
-
+    const courts = await Court.find().sort({ createdAt: 1 });
     res.json({ success: true, count: courts.length, courts });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -115,6 +51,30 @@ const getCourtById = async (req, res) => {
   }
 };
 
+const parseJsonOrArray = (val) => {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.map((x) => String(x).trim()).filter(Boolean);
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map((x) => String(x).trim()).filter(Boolean);
+        }
+      } catch {
+        return [];
+      }
+    }
+    return trimmed
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
+
 // @desc    Thêm sân mới (admin)
 // @route   POST /api/courts
 const createCourt = async (req, res) => {
@@ -125,49 +85,43 @@ const createCourt = async (req, res) => {
       pricePerHour,
       status,
       imageUrls,
+      keepImages,
       type,
       services,
     } = req.body;
 
-    // Parse services (JSON string từ FormData)
-    let servicesArray = [];
-    if (services) {
-      try {
-        servicesArray =
-          typeof services === "string" ? JSON.parse(services) : services;
-      } catch {
-        servicesArray = [];
-      }
+    const parsedPrice = Number(pricePerHour);
+    if (!name || !String(name).trim()) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Vui lòng nhập tên sân" });
+    }
+    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Giá thuê theo giờ không hợp lệ" });
     }
 
-    // Gom ảnh: từ file upload + từ URL nhập tay
-    const images = [];
+    const servicesArray = parseJsonOrArray(services);
 
-    // Ảnh từ file upload (multer)
+    // Gom ảnh: từ keepImages/imageUrls (URL nhập tay) + từ file upload (multer)
+    const images = [
+      ...parseJsonOrArray(keepImages),
+      ...parseJsonOrArray(imageUrls),
+    ];
+
     if (req.files && req.files.length > 0) {
       req.files.forEach((file) => {
         images.push("/uploads/" + file.filename);
       });
     }
 
-    // Ảnh từ URL (người dùng paste)
-    if (imageUrls) {
-      const urls =
-        typeof imageUrls === "string"
-          ? imageUrls
-              .split(",")
-              .map((u) => u.trim())
-              .filter(Boolean)
-          : imageUrls;
-      urls.forEach((url) => images.push(url));
-    }
-
     const court = await Court.create({
-      name,
-      description,
+      name: String(name).trim(),
+      description: description !== undefined ? String(description).trim() : "",
       type: type || "A",
-      pricePerHour,
-      status,
+      pricePerHour: parsedPrice,
+      status: status || "active",
       services: servicesArray,
       images,
     });
@@ -176,7 +130,8 @@ const createCourt = async (req, res) => {
       .status(201)
       .json({ success: true, message: "Thêm sân thành công", court });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    const statusCode = error.name === "ValidationError" ? 400 : 500;
+    res.status(statusCode).json({ success: false, message: error.message });
   }
 };
 
@@ -195,56 +150,41 @@ const updateCourt = async (req, res) => {
       services,
     } = req.body;
 
-    // Parse services (JSON string từ FormData)
-    let servicesArray = [];
-    if (services) {
-      try {
-        servicesArray =
-          typeof services === "string" ? JSON.parse(services) : services;
-      } catch {
-        servicesArray = [];
-      }
+    const parsedPrice = Number(pricePerHour);
+    if (!name || !String(name).trim()) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Vui lòng nhập tên sân" });
+    }
+    if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Giá thuê theo giờ không hợp lệ" });
     }
 
-    // Parse keepImages (JSON string từ FormData)
-    let existingImages = [];
-    if (keepImages) {
-      try {
-        existingImages =
-          typeof keepImages === "string" ? JSON.parse(keepImages) : keepImages;
-      } catch {
-        existingImages = [];
-      }
-    }
+    const servicesArray = parseJsonOrArray(services);
 
-    // Ảnh mới từ file upload
+    // Gom ảnh: ảnh giữ lại (local + URL) + ảnh mới từ URL (nếu có) + ảnh mới upload (multer)
+    const finalImages = [
+      ...parseJsonOrArray(keepImages),
+      ...parseJsonOrArray(imageUrls),
+    ];
+
     if (req.files && req.files.length > 0) {
       req.files.forEach((file) => {
-        existingImages.push("/uploads/" + file.filename);
+        finalImages.push("/uploads/" + file.filename);
       });
     }
 
-    // Ảnh từ URL
-    if (imageUrls) {
-      const urls =
-        typeof imageUrls === "string"
-          ? imageUrls
-              .split(",")
-              .map((u) => u.trim())
-              .filter(Boolean)
-          : imageUrls;
-      urls.forEach((url) => existingImages.push(url));
-    }
-
     const updateData = {
-      name,
-      description,
-      pricePerHour,
-      status,
-      images: existingImages,
+      name: String(name).trim(),
+      description: description !== undefined ? String(description).trim() : "",
+      pricePerHour: parsedPrice,
+      status: status || "active",
+      images: finalImages,
     };
     if (type) updateData.type = type;
-    if (servicesArray.length > 0) updateData.services = servicesArray;
+    if (services !== undefined) updateData.services = servicesArray;
 
     const court = await Court.findByIdAndUpdate(req.params.id, updateData, {
       new: true,
@@ -257,7 +197,9 @@ const updateCourt = async (req, res) => {
     }
     res.json({ success: true, message: "Cập nhật sân thành công", court });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    const statusCode =
+      error.name === "ValidationError" || error.name === "CastError" ? 400 : 500;
+    res.status(statusCode).json({ success: false, message: error.message });
   }
 };
 

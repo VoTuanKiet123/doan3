@@ -28,10 +28,9 @@ export default function Navbar() {
   const dropdownRef = useRef(null);
 
   const handleLogout = () => {
-    logout();
     setDropdownOpen(false);
     setMenuOpen(false);
-    navigate("/");
+    logout();
   };
 
   const closeAll = () => {
@@ -70,6 +69,10 @@ export default function Navbar() {
     isActive("/my-bookings") ||
     isActive("/my-registrations") ||
     isActive("/reviews");
+
+  // Lấy chữ cái đầu của tên gọi (VD: "Nguyễn Huỳnh Văn Thuận" -> "T")
+  const userInitial =
+    user?.name?.trim()?.split(/\s+/).pop()?.charAt(0)?.toUpperCase() || "U";
 
   // Menu chính trên thanh Navbar (gọn, không bị chật)
   const navLinks = [
@@ -183,17 +186,25 @@ export default function Navbar() {
                 onClick={() => setDropdownOpen((prev) => !prev)}
                 aria-expanded={dropdownOpen}
                 aria-haspopup="menu"
+                aria-label={user.name || "Tài khoản"}
                 title={user.name || "Tài khoản"}
-                className={`flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border transition cursor-pointer ${
+                className={`relative inline-flex items-center justify-center rounded-full p-0.5 transition cursor-pointer focus:outline-none ${
                   dropdownOpen || isAccountSectionActive
-                    ? "bg-emerald-50 border-emerald-300 text-emerald-800"
-                    : "bg-white border-slate-200 hover:border-emerald-300 hover:bg-slate-50 text-slate-700"
+                    ? "ring-2 ring-emerald-400 ring-offset-1"
+                    : "hover:ring-2 hover:ring-emerald-200 hover:ring-offset-1"
                 }`}
               >
+                {/* Avatar tròn: có ảnh thì hiện ảnh, không có thì hiện chữ cái đầu của tên gọi */}
                 <div
                   className="alob-header-avatar"
                   aria-hidden="true"
-                  style={{ flexShrink: 0, overflow: "hidden", padding: 0 }}
+                  style={{
+                    width: "40px",
+                    height: "40px",
+                    flexShrink: 0,
+                    overflow: "hidden",
+                    padding: 0,
+                  }}
                 >
                   {user.avatar ? (
                     <img
@@ -207,29 +218,27 @@ export default function Navbar() {
                       }}
                     />
                   ) : (
-                    user.name?.charAt(0)?.toUpperCase() || "U"
+                    userInitial
                   )}
                 </div>
 
+                {/* Badge mũi tên dropdown góc dưới bên phải */}
                 <span
-                  className="text-sm font-bold text-slate-800"
-                  style={{
-                    maxWidth: "120px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    display: "inline-block",
-                  }}
-                >
-                  {user.name || "Tài khoản"}
-                </span>
-
-                <ChevronDown
-                  size={15}
-                  className={`text-slate-500 transition-transform duration-200 shrink-0 ${
-                    dropdownOpen ? "rotate-180" : ""
+                  aria-hidden="true"
+                  className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white flex items-center justify-center shadow-sm transition-colors ${
+                    dropdownOpen
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-200 text-slate-700"
                   }`}
-                />
+                >
+                  <ChevronDown
+                    size={11}
+                    strokeWidth={3}
+                    className={`transition-transform duration-200 ${
+                      dropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </span>
               </button>
 
               {dropdownOpen && (

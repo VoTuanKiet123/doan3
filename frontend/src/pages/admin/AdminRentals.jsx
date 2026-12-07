@@ -60,14 +60,26 @@ const DAMAGE_FEE_PRESETS = [
   { label: "Nứt / cong khung", fee: 300000 },
 ];
 
-const getTodayVN = () =>
-  new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+const formatVNDate = (date) => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const year = parts.find((p) => p.type === "year")?.value;
+  const month = parts.find((p) => p.type === "month")?.value;
+  const day = parts.find((p) => p.type === "day")?.value;
+  return year && month && day ? `${year}-${month}-${day}` : "";
+};
+
+const getTodayVN = () => formatVNDate(new Date());
 
 const toVNDateStr = (val) => {
   if (!val) return "";
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  return formatVNDate(d);
 };
 
 const getBookingCode = (booking) => {
@@ -78,7 +90,14 @@ const getBookingCode = (booking) => {
 };
 
 const isRentalItem = (item) =>
-  item.depositPerItem > 0 || item.productCategory === "rental";
+  Boolean(item.isRentable) ||
+  Boolean(item.product?.isRentable) ||
+  (item.depositPerItem || 0) > 0 ||
+  item.productCategory === "rental" ||
+  Boolean(item.rentalStatus);
+
+const isRentalOrder = (order) =>
+  (order.totalDeposit || 0) > 0 || (order.items || []).some(isRentalItem);
 
 // Kiểm tra đơn thuê đã quá hạn trả chưa (qua giờ kết thúc sân hoặc quá 24h từ lúc giao)
 const isOrderOverdue = (order, rentalItems) => {
@@ -124,8 +143,8 @@ export default function AdminRentals() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    fetchOrders(false, dateFilter);
+  }, [dateFilter]);
 
   useEffect(() => {
     const q = searchParams.get("q");
@@ -136,10 +155,12 @@ export default function AdminRentals() {
     }
   }, [searchParams]);
 
-  const fetchOrders = async (isRefresh = false) => {
+  const fetchOrders = async (isRefresh = false, selectedDate = dateFilter) => {
     if (isRefresh) setRefreshing(true);
     try {
-      const res = await api.get("/service-orders/admin/all?limit=200");
+      const params = { limit: 200, rentalsOnly: "true" };
+      if (selectedDate) params.date = selectedDate;
+      const res = await api.get("/service-orders/admin/all", { params });
       setOrders(res.data.data || []);
     } catch {
       toast.error("Không tải được danh sách đơn thuê");
@@ -150,9 +171,7 @@ export default function AdminRentals() {
   };
 
   // Lọc các đơn có thiết bị cho thuê
-  const rentalOrders = orders.filter((order) =>
-    (order.items || []).some(isRentalItem),
-  );
+  const rentalOrders = orders.filter(isRentalOrder);
 
   // Tính KPI tổng hợp
   const kpi = rentalOrders.reduce(

@@ -104,7 +104,6 @@ export default function POSLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate("/");
   };
 
   // Current page title
